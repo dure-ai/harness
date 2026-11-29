@@ -8,7 +8,7 @@ from pathlib import Path
 
 import cortex_mem  # noqa: F401  (imported so its module entry can be patched)
 import pytest
-from cortex_mem.embed import HashEmbedder
+from cortex_mem.embed import EmbeddingError, HashEmbedder
 from extbench import embedding, memory
 
 T0 = datetime(2023, 5, 8, 13, 56, tzinfo=UTC)
@@ -232,3 +232,34 @@ def test_a_cache_used_as_a_context_manager_is_closed_after(tmp_path: Path) -> No
     # Assert
     with pytest.raises(sqlite3.ProgrammingError, match="closed"):
         _ = cached.embed(["beta"], "passage")
+
+
+class FlakyTransport(FakeTransport):
+    """Fails like QwenEmbedder on the first call (remembering the failure), then works."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.fail_next = True
+
+    def embed(self, texts: Sequence[str], kind: str) -> list[list[float]]:
+        if self.fail_next:
+            self.fail_next = False
+            self.failure = EmbeddingError("HTTP 503")
+            raise self.failure
+        return super().embed(texts, kind)
+
+
+def test_an_embedding_failure_fails_only_the_history_it_happened_in(
+    tmp_path: Path, caches: Callable[..., embedding.CachedEmbedder]
+) -> None:
+    # Arrange: one embedder serves the whole run, as in the runners
+    cached = caches(FlakyTransport(), tmp_path / "e.sqlite3")
+    settings = {"group_threshold": 0.8}
+
+    # Act
+    with pytest.raises((RuntimeError, EmbeddingError)):
+        _ = memory.make(f"engine:{PROMOTE_ALL}", records(), "q1", tmp_path, cached, settings)
+    second = memory.make(f"engine:{PROMOTE_ALL}", records(), "q2", tmp_path, cached, settings)
+
+    # Assert
+    assert second.recall("career in counseling", 2)

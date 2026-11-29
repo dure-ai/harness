@@ -104,13 +104,13 @@ def judge_prompt(entry: dict, prediction: str) -> str:
     """The official judge prompt for the question's type, or the abstention one.
 
     Raises:
-        SystemExit: If the type has no official prompt.
+        ValueError: If the type has no official prompt.
     """
     if is_abstention(entry):
         return ABSTENTION_PROMPT.format(entry["question"], entry["answer"], prediction)
     template = JUDGE_PROMPTS.get(entry["question_type"])
     if template is None:
-        raise SystemExit(f"no judge prompt for question type {entry['question_type']!r}")
+        raise ValueError(f"no judge prompt for question type {entry['question_type']!r}")
     return template.format(entry["question"], entry["answer"], prediction)
 
 
@@ -226,18 +226,20 @@ class Run:
                               prefix="EXTBENCH_JUDGE")
         self.engines = any(a.startswith("engine:") for a in args.arm)
         self.embed_settings = embedding.settings_from_env() if self.engines else None
-        self.embedder = embedding.make(self.embed_settings, self.root) if self.embed_settings else None
         self.out = self.root / "runs" / (args.name or time.strftime("longmemeval-%Y%m%d-%H%M%S"))
         self.out.mkdir(parents=True, exist_ok=True)
         self.answers, self.retrieved = self.out / "answers.jsonl", self.out / "retrieved.jsonl"
-        _ = self.answers.write_text("")
-        _ = self.retrieved.write_text("")
+        _ = self.answers.write_text("")  # kept rows are written again as they come up
+        if not args.resume:  # on a resume the kept questions' retrieved texts stay where they are
+            _ = self.retrieved.write_text("")
         self.p_in, self.p_out = (float(x) / 1e6 for x in args.price.split(","))
         self.stored = 0
         self.rows: list[dict] = []
         self.skipped: list[list[str]] = []
         self.failed: list[list[str]] = []
         self.kept: list[list[str]] = []
+        # Last, so nothing above can fail with the cache's connection open.
+        self.embedder = embedding.make(self.embed_settings, self.root) if self.embed_settings else None
 
     def spent(self) -> float:
         """Estimated USD so far: reader and judge tokens, plus records a tool stored in this run."""
@@ -250,7 +252,19 @@ class Run:
             _ = f.write(json.dumps(item, ensure_ascii=False) + "\n")
 
     def question(self, arm: str, entry: dict) -> None:
-        """Store the history, recall, answer and judge one question for one arm."""
+        """Store the history, recall, answer and judge one question for one arm.
+
+        Any failure on the way (a malformed history, the memory, the reader or the judge) is
+        recorded under `failed` and the run goes on: one question must not end the night.
+        """
+        qid = entry["question_id"]
+        try:
+            self._question(arm, entry)
+        except Exception as exc:
+            self.failed.append([arm, qid, repr(exc)[:300]])
+            print(f"{arm} {qid}: FAILED: {exc!r}"[:400], flush=True)
+
+    def _question(self, arm: str, entry: dict) -> None:
         qid = entry["question_id"]
         records, evidence = records_of(entry)
         ns = f"longmemeval|{qid}"
@@ -260,13 +274,8 @@ class Run:
             self.skipped.append([arm, qid])
             return
         self.stored += len(records) if fresh else 0
-        try:
-            mem = memory.make(arm, records, ns, self.root, self.embedder, self.embed_settings)
-            handed = mem.recall(entry["question"], self.args.k)
-        except Exception as exc:  # one question's failure must not end the night
-            self.failed.append([arm, qid, repr(exc)[:300]])
-            print(f"{arm} {qid}: FAILED: {exc!r}"[:400], flush=True)
-            return
+        mem = memory.make(arm, records, ns, self.root, self.embedder, self.embed_settings)
+        handed = mem.recall(entry["question"], self.args.k)
         prompt = reader_prompt(entry, handed)
         prediction = self.reader.ask(prompt).strip()
         reply = self.judge.ask(judge_prompt(entry, prediction)).strip()
@@ -322,7 +331,7 @@ def main(argv: list[str] | None = None) -> Path:
     finally:
         if run.embedder is not None:
             run.embedder.close()
-    _ = (run.out / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False))
+    _ = (run.out / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(summary["arms"], indent=2, ensure_ascii=False))
     print("written to", run.out)
     return run.out
