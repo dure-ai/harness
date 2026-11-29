@@ -127,10 +127,20 @@ uv run harness extbench run --config my-run.yaml
   `none` and `full` have no dev run), and per engine `run.sh locomo` then `run.sh judge` on its
   answers, and `run.sh longmemeval`. Relative paths in the config are taken against the directory
   the command starts in.
-- A step whose `summary.json` exists is skipped; one stopped part-way is run again with `--resume`
-  on the answers it wrote (`answers.earlier.jsonl`). `--rerun` runs everything again. A failed step
-  is reported and the rest still run; a judge whose LoCoMo run failed is not started.
-- `budget` limits the estimated USD of all extbench steps together: each step gets what is left.
+- A step is done when its summary lists nothing skipped for the budget or failed, and it was made
+  with the step's current command line (kept in `extbench-step.json`), so changing a model, `k` or
+  the question count runs it again. Done steps are skipped. Any other step runs, with `--resume`
+  on every answer it has written so far (`answers.earlier.jsonl`, copied and merged before each
+  attempt, so an attempt that dies at once loses nothing). A step that still leaves questions out
+  is reported as incomplete and resumes on the next run. `--rerun` clears a step's summary and
+  runs it from the start.
+- A failed step is reported and the rest still run; a judge whose LoCoMo run did not finish is not
+  started. The table leaves out the numbers of steps that failed in this run, so an earlier
+  result is not read as a new one, and names partial steps under `incomplete`. The command exits 1
+  when any step failed or is incomplete.
+- `budget` limits the estimated USD of the extbench steps together: each step gets what is left
+  after every recorded attempt (`extbench-spent.json`). An attempt that wrote no summary left no
+  estimate, and the LoCoMo judge reports no cost, so neither is counted.
 - The table goes to `runs/<name>-summary.md` and `.json` under `root`: dev M1, M2, M3 and the
   verdict, LoCoMo F1, judged correctness and evidence recall, LongMemEval-S accuracy, abstention
   accuracy and evidence recall, and what became of each step. The servers (reader, judge,

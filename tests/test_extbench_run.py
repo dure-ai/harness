@@ -1,4 +1,5 @@
 import json
+import os
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -7,6 +8,7 @@ from pydantic import ValidationError
 from typer.testing import CliRunner
 
 from harness import extbench_run as xr
+from harness import extbench_summary as xs
 from harness.cli import app
 
 RUN_SH = Path("/x/tools/extbench/run.sh")
@@ -43,6 +45,13 @@ def write_json(path: Path, data: object) -> None:
     _ = path.write_text(json.dumps(data))
 
 
+def finish(step: xr.Step, summary: object | None = None) -> None:
+    """Leave the outputs a finished attempt of `step` leaves: its command line and its summary."""
+    write_json(step.out / xr.STEP_FILE, {"argv": list(step.argv)})
+    target = step.out / "20261129-000000" / "summary.json" if step.kind == "dev" else step.out / "summary.json"
+    write_json(target, {} if summary is None else summary)
+
+
 class FakeRunner:
     """Records each call and writes the summary the step would have written, unless told to fail."""
 
@@ -75,7 +84,12 @@ def test_config_rejects_an_arm_extbench_does_not_know(tmp_path: Path, arm: str) 
         _ = config(tmp_path, engines=[{"id": "a", "arm": arm}])
 
 
-def test_dev_runs_once_per_core_with_one_blind_seed_and_without_the_bounds(tmp_path: Path) -> None:
+def test_dev_runs_once_per_core_with_one_blind_seed_and_without_the_bounds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Arrange
+    monkeypatch.delenv("PYTHONPATH", raising=False)
+
     # Act
     steps = by_key(xr.plan(config(tmp_path), RUN_SH, HARNESS, base=tmp_path))
 
@@ -148,8 +162,7 @@ def test_unconfigured_benchmarks_have_no_steps(tmp_path: Path) -> None:
 def test_execution_skips_done_steps_and_blocks_a_judge_whose_run_failed(tmp_path: Path) -> None:
     # Arrange
     steps = xr.plan(config(tmp_path), RUN_SH, HARNESS)
-    done = by_key(steps)["longmemeval/full"]
-    write_json(done.out / "summary.json", {})
+    finish(by_key(steps)["longmemeval/full"])
     runner = FakeRunner(steps, fail={"locomo/supersede"})
 
     # Act
@@ -186,9 +199,10 @@ def test_an_interrupted_step_resumes_from_its_answers(tmp_path: Path) -> None:
     _ = xr.Execution(steps, None, runner).run()
 
     # Assert
-    earlier = step.out / "answers.earlier.jsonl"
+    earlier = step.out / xr.EARLIER
     assert runner.calls[0][-2:] == ["--resume", str(earlier)]
     assert json.loads(earlier.read_text()) == {"arm": "full", "question_id": "q1"}
+    assert (step.out / "answers.jsonl").is_file()  # copied, not moved
 
 
 def test_budgeted_steps_get_what_is_left_of_the_budget(tmp_path: Path) -> None:
@@ -222,11 +236,13 @@ def test_summary_maps_blind_dev_ids_back_and_reads_every_benchmark(tmp_path: Pat
         "n": 20, "accuracy": 0.45, "abstention": {"n": 2, "accuracy": 0.5}, "evidence_recall": 0.7}}})
 
     # Act
-    [row] = xr.collect(cfg, list(steps.values()))
-    md = xr.write_summary(cfg, list(steps.values()), [xr.Outcome("dev/supersede", "done")]).read_text()
+    for step in steps.values():
+        write_json(step.out / xr.STEP_FILE, {"argv": list(step.argv)})
+    [row] = xs.collect(cfg, list(steps.values()))
+    md = xs.write_summary(cfg, list(steps.values()), [xr.Outcome("dev/supersede", "done")]).read_text()
 
     # Assert
-    assert row.model_dump(exclude={"id", "arm", "core"}) == {
+    assert row.model_dump(exclude={"id", "arm", "core", "incomplete"}) == {
         "dev_m1": 0.25, "dev_m2": 0.5, "dev_m3": 0, "dev_passed": True,
         "locomo_f1": 0.41, "locomo_judged": 0.52, "locomo_evidence": 0.6, "locomo_failed": 0,
         "lme_accuracy": 0.45, "lme_abstention": 0.5, "lme_evidence": 0.7, "lme_failed": 1,
@@ -240,10 +256,10 @@ def test_summary_leaves_cells_empty_for_missing_or_malformed_outputs(tmp_path: P
     # Arrange
     cfg = config(tmp_path, engines=[{"id": "full", "arm": "full"}])
     steps = xr.plan(cfg, RUN_SH, HARNESS)
-    write_json(by_key(steps)["locomo/full"].out / "summary.json", {"arms": "not a mapping"})
+    finish(by_key(steps)["locomo/full"], {"arms": "not a mapping"})
 
     # Act
-    [row] = xr.collect(cfg, steps)
+    [row] = xs.collect(cfg, steps)
 
     # Assert
     assert row.locomo_f1 is None and row.lme_accuracy is None and row.dev_m1 is None
@@ -286,3 +302,131 @@ def test_the_example_config_is_valid() -> None:
     # Assert
     assert len(cfg.engines) == 10
     assert cfg.price == "0,0"
+
+
+def test_a_step_that_left_questions_out_is_incomplete_and_resumes_next_time(tmp_path: Path) -> None:
+    # Arrange: the first attempt runs out of budget part-way
+    cfg = config(tmp_path, dev=None, locomo=None, engines=[{"id": "full", "arm": "full"}])
+    [step] = xr.plan(cfg, RUN_SH, HARNESS)
+    calls: list[list[str]] = []
+
+    def short_of_budget(argv: Sequence[str], env: Mapping[str, str]) -> int:
+        calls.append(list(argv))
+        write_json(step.out / "answers.jsonl", {"arm": "full", "question_id": "q1"})
+        write_json(step.out / "summary.json", {"skipped_for_budget": [["full", "q2"]], "failed": []})
+        return 0
+
+    # Act
+    first = xr.Execution([step], None, short_of_budget).run()
+    second = xr.Execution([step], None, short_of_budget).run()
+
+    # Assert
+    assert [o.status for o in first] == ["incomplete"]
+    assert [o.status for o in second] == ["incomplete"]
+    assert len(calls) == 2 and calls[1][-2:] == ["--resume", str(step.out / xr.EARLIER)]
+    assert xr.state(step) == "partial"
+
+
+def test_a_step_made_with_another_command_line_runs_again(tmp_path: Path) -> None:
+    # Arrange
+    [old] = xr.plan(config(tmp_path, dev=None, locomo=None, engines=[{"id": "full", "arm": "full"}]), RUN_SH, HARNESS)
+    finish(old)
+
+    # Act
+    [new] = xr.plan(config(tmp_path, dev=None, locomo=None, k=10, engines=[{"id": "full", "arm": "full"}]), RUN_SH, HARNESS)
+
+    # Assert
+    assert xr.state(old) == "done"
+    assert xr.state(new) == "todo"
+
+
+def test_answers_survive_an_attempt_that_dies_at_once_and_are_merged_into_the_next(tmp_path: Path) -> None:
+    # Arrange
+    [step] = xr.plan(config(tmp_path, dev=None, locomo=None, engines=[{"id": "full", "arm": "full"}]), RUN_SH, HARNESS)
+    write_json(step.out / "answers.jsonl", {"arm": "full", "question_id": "q1", "correct": False})
+
+    def dies(argv: Sequence[str], env: Mapping[str, str]) -> int:
+        return 2
+
+    def answers_q2(argv: Sequence[str], env: Mapping[str, str]) -> int:
+        _ = (step.out / "answers.jsonl").write_text(
+            json.dumps({"arm": "full", "question_id": "q1", "correct": True}) + "\n"
+            + json.dumps({"arm": "full", "question_id": "q2"}) + "\n" + '{"arm": "full", "quest'
+        )
+        return 2
+
+    # Act
+    _ = xr.Execution([step], None, dies).run()
+    _ = xr.Execution([step], None, answers_q2).run()
+    _ = xr.merge_answers(step)
+
+    # Assert
+    rows = [json.loads(line) for line in (step.out / xr.EARLIER).read_text().splitlines()]
+    assert rows == [{"arm": "full", "question_id": "q1", "correct": True}, {"arm": "full", "question_id": "q2"}]
+
+
+def test_spend_counts_every_attempt_once(tmp_path: Path) -> None:
+    # Arrange
+    cfg = config(tmp_path, dev=None, locomo=None, budget=10.0, engines=[{"id": "full", "arm": "full"}])
+    [step] = xr.plan(cfg, RUN_SH, HARNESS)
+    budgets: list[str] = []
+
+    def partial(argv: Sequence[str], env: Mapping[str, str]) -> int:
+        budgets.append(argv[list(argv).index("--budget") + 1])
+        write_json(step.out / "summary.json", {"estimated_usd": 3.0, "skipped_for_budget": [["full", "q9"]]})
+        return 0
+
+    def crashes(argv: Sequence[str], env: Mapping[str, str]) -> int:
+        budgets.append(argv[list(argv).index("--budget") + 1])
+        return 1  # wrote no summary: its spend is unknown, and the earlier summary is not counted again
+
+    # Act
+    for runner in (partial, crashes, partial):
+        _ = xr.Execution([step], cfg.budget, runner).run()
+
+    # Assert
+    assert budgets == ["10.0000", "7.0000", "7.0000"]
+    assert xr.spent([step]) == 6.0
+
+
+def test_a_failed_rerun_shows_no_earlier_numbers(tmp_path: Path) -> None:
+    # Arrange
+    cfg = config(tmp_path, dev=None, locomo=None, engines=[{"id": "full", "arm": "full"}])
+    steps = xr.plan(cfg, RUN_SH, HARNESS)
+    finish(steps[0], {"arms": {"full": {"n": 2, "accuracy": 1.0, "abstention": {"n": 0, "accuracy": None}}}})
+
+    # Act
+    outcomes = xr.Execution(steps, None, lambda argv, env: 1, rerun=True).run()
+    [row] = xs.collect(cfg, steps, outcomes)
+
+    # Assert
+    assert [o.status for o in outcomes] == ["failed"]
+    assert row.lme_accuracy is None
+    assert not (steps[0].out / "summary.json").exists()
+
+
+def test_a_partial_step_is_named_in_the_table(tmp_path: Path) -> None:
+    # Arrange
+    cfg = config(tmp_path, dev=None, locomo=None, engines=[{"id": "full", "arm": "full"}])
+    steps = xr.plan(cfg, RUN_SH, HARNESS)
+    finish(steps[0], {"failed": [["full", "q3", "timeout"]], "arms": {"full": {
+        "n": 2, "accuracy": 0.5, "abstention": {"n": 0, "accuracy": None}}}})
+
+    # Act
+    [row] = xs.collect(cfg, steps)
+    md = xs.summary_markdown(cfg, [row], [])
+
+    # Assert
+    assert row.incomplete == ["longmemeval"] and row.lme_accuracy == 0.5 and row.lme_failed == 1
+    assert md.splitlines()[-1].endswith("| longmemeval |")
+
+
+def test_a_dev_core_goes_ahead_of_an_inherited_pythonpath(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Arrange
+    monkeypatch.setenv("PYTHONPATH", "/inherited")
+
+    # Act
+    step = by_key(xr.plan(config(tmp_path), RUN_SH, HARNESS))["dev/ledger"]
+
+    # Assert
+    assert step.env == {"PYTHONPATH": os.pathsep.join(["/w/core-ledger/src", "/inherited"])}

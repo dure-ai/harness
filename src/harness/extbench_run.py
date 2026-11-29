@@ -175,9 +175,11 @@ def _dev_steps(cfg: ExtbenchRunConfig, harness: Path) -> list[Step]:
             argv += ["--scenarios", str(scenarios)]
         for engine in engines:
             argv += ["--engine", engine.dev_engine or ""]
-        if cfg.dev.blind_seed is not None:  # one seed for every group, so the ids and namespaces match
+        if cfg.dev.blind_seed is not None:  # one seed for every group, so the comparison can be reproduced
             argv += ["--blind-seed", str(cfg.dev.blind_seed)]
-        env = {} if core is None else {"PYTHONPATH": str(core)}
+        # Ahead of any PYTHONPATH already set, so this core is the one imported.
+        inherited = os.environ.get("PYTHONPATH")
+        env = {} if core is None else {"PYTHONPATH": os.pathsep.join(p for p in (str(core), inherited) if p)}
         ids = tuple(e.id for e in engines)
         steps.append(Step(f"dev/{'+'.join(ids)}", "dev", tuple(argv), env, out, ids))
     return steps
@@ -259,30 +261,121 @@ def plan(cfg: ExtbenchRunConfig, run_sh: Path, harness: Path, base: Path | None 
     return steps
 
 
-def is_done(step: Step) -> bool:
-    """Whether the step's output is complete."""
-    if step.kind == "dev":
-        return step.out.is_dir() and any(step.out.glob("*/summary.json"))
-    return (step.out / "summary.json").is_file()
+STEP_FILE = "extbench-step.json"  # the command line a step's outputs were made with
+SPENT_FILE = "extbench-spent.json"  # estimated USD of every attempt of a step
+EARLIER = "answers.earlier.jsonl"  # every answer a step has written, across attempts
+StepState = Literal["todo", "partial", "done"]
 
 
-class _Lax(BaseModel):
-    """Reads only the fields it names from a summary another command wrote."""
+class LaxModel(BaseModel):
+    """Reads only the fields it names from a file another command wrote."""
 
     model_config: ClassVar[ConfigDict] = ConfigDict(extra="ignore")
 
 
-class _Spent(_Lax):
+def read_model[T: BaseModel](model: type[T], path: Path) -> T | None:
+    """The file at `path` as `model`, or None when it is missing or not in that shape."""
+    if not path.is_file():
+        return None
+    try:
+        return model.model_validate_json(path.read_text(encoding="utf-8"))
+    except ValidationError:
+        return None
+
+
+class _StepRecord(LaxModel):
+    argv: list[str]
+
+
+class _Progress(LaxModel):
     estimated_usd: float = 0.0
+    skipped_for_budget: list[list[str]] = Field(default_factory=list)
+    failed: list[list[str]] = Field(default_factory=list)
+
+
+class _Ledger(LaxModel):
+    attempts: list[float] = Field(default_factory=list)
+
+
+def summary_path(step: Step) -> Path | None:
+    """The summary a step wrote (for dev: the latest run's), or None."""
+    if step.kind == "dev":
+        found = sorted(step.out.glob("*/summary.json")) if step.out.is_dir() else []
+        return found[-1] if found else None
+    path = step.out / "summary.json"
+    return path if path.is_file() else None
+
+
+def state(step: Step) -> StepState:
+    """Whether a step is still to run, ran but left questions out, or is done.
+
+    Its outputs count only when they were made with the step's current command line, so a
+    changed model, `k` or question count runs it again. A summary that lists questions skipped
+    for the budget or failed is partial: running again resumes it.
+    """
+    record = read_model(_StepRecord, step.out / STEP_FILE)
+    summary = summary_path(step)
+    if record is None or summary is None or record.argv != list(step.argv):
+        return "todo"
+    progress = read_model(_Progress, summary)
+    if progress is None:
+        return "todo"
+    return "partial" if progress.skipped_for_budget or progress.failed else "done"
+
+
+def is_done(step: Step) -> bool:
+    """Whether the step's output is complete and made with its current command line."""
+    return state(step) == "done"
 
 
 def spent(steps: Sequence[Step]) -> float:
-    """Estimated USD of the finished budgeted steps, from their summaries."""
+    """Estimated USD of every recorded attempt of the budgeted steps.
+
+    An attempt that ended without writing its summary left no estimate and is not counted, and
+    the LoCoMo judge reports no cost; the budget is an estimate, not a bill.
+    """
     total = 0.0
     for step in steps:
-        if step.budgeted and is_done(step):
-            total += _Spent.model_validate_json((step.out / "summary.json").read_text(encoding="utf-8")).estimated_usd
+        ledger = read_model(_Ledger, step.out / SPENT_FILE) if step.budgeted else None
+        total += sum(ledger.attempts) if ledger else 0.0
     return total
+
+
+class _AnswerKey(LaxModel):
+    arm: str
+    conversation: str | None = None
+    q: int | None = None
+    question_id: str | None = None
+
+
+def _answer_lines(path: Path) -> list[tuple[tuple[str, str | None, int | None, str | None], str]]:
+    if not path.is_file():
+        return []
+    out: list[tuple[tuple[str, str | None, int | None, str | None], str]] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            key = _AnswerKey.model_validate_json(line)
+        except ValidationError:
+            continue  # a line cut off by a crash
+        out.append(((key.arm, key.conversation, key.q, key.question_id), line))
+    return out
+
+
+def merge_answers(step: Step) -> Path | None:
+    """Fold the step's current answers into `answers.earlier.jsonl`; return it, or None when empty.
+
+    The runners empty `answers.jsonl` when they start, so every answer an attempt wrote is kept
+    here before the next one. Copies, never moves: an attempt that dies at once loses nothing. A
+    later line for the same question replaces an earlier one.
+    """
+    earlier = step.out / EARLIER
+    merged = dict(_answer_lines(earlier) + _answer_lines(step.out / "answers.jsonl"))
+    if not merged:
+        return None
+    tmp = earlier.with_suffix(".tmp")
+    _ = tmp.write_text("".join(line + "\n" for line in merged.values()), encoding="utf-8")
+    _ = tmp.replace(earlier)
+    return earlier
 
 
 @dataclass
@@ -290,7 +383,7 @@ class Outcome:
     """What happened to one step."""
 
     key: str
-    status: Literal["done", "skipped", "failed", "blocked"]
+    status: Literal["done", "incomplete", "skipped", "failed", "blocked"]
     detail: str = ""
 
 
@@ -300,6 +393,10 @@ Runner = Callable[[Sequence[str], Mapping[str, str]], int]
 def run_subprocess(argv: Sequence[str], env: Mapping[str, str]) -> int:
     """Run one step with `env` on top of this process's environment; return its exit code."""
     return subprocess.run(list(argv), env={**os.environ, **env}, check=False).returncode
+
+
+def _mtime(path: Path | None) -> int | None:
+    return None if path is None else path.stat().st_mtime_ns
 
 
 @dataclass
@@ -317,31 +414,53 @@ class Execution:
         failed: set[str] = set()
         for step in self.steps:
             if step.after in failed:
-                self.outcomes.append(Outcome(step.key, "blocked", f"{step.after} failed"))
+                self.outcomes.append(Outcome(step.key, "blocked", f"{step.after} did not finish"))
                 failed.add(step.key)
                 continue
-            if is_done(step) and not self.rerun:
+            if not self.rerun and state(step) == "done":
                 self.outcomes.append(Outcome(step.key, "skipped", "already done"))
                 continue
-            argv = list(step.argv) + self._resume_args(step) + self._budget_args(step)
-            code = self.runner(argv, step.env)
-            if code == 0 and is_done(step):
-                self.outcomes.append(Outcome(step.key, "done"))
-            else:
+            outcome = self._attempt(step)
+            self.outcomes.append(outcome)
+            if outcome.status != "done":
                 failed.add(step.key)
-                self.outcomes.append(Outcome(step.key, "failed", f"exit code {code}"))
         return self.outcomes
 
+    def _attempt(self, step: Step) -> Outcome:
+        if self.rerun:
+            self._clear(step)
+        argv = list(step.argv) + self._resume_args(step) + self._budget_args(step)
+        step.out.mkdir(parents=True, exist_ok=True)
+        _ = (step.out / STEP_FILE).write_text(json.dumps({"argv": list(step.argv)}) + "\n", encoding="utf-8")
+        before = _mtime(summary_path(step))
+        code = self.runner(argv, step.env)
+        summary = summary_path(step)
+        if summary is not None and _mtime(summary) != before:
+            self._record_spend(step, summary)
+        now = state(step)
+        if code == 0 and now == "done":
+            return Outcome(step.key, "done")
+        if code == 0 and now == "partial":
+            return Outcome(step.key, "incomplete", "questions skipped for the budget or failed; run again to resume")
+        return Outcome(step.key, "failed", f"exit code {code}")
+
+    def _clear(self, step: Step) -> None:
+        for name in ("summary.json", STEP_FILE, EARLIER):
+            (step.out / name).unlink(missing_ok=True)
+
+    def _record_spend(self, step: Step, summary: Path) -> None:
+        progress = read_model(_Progress, summary)
+        if not step.budgeted or progress is None:
+            return
+        ledger = read_model(_Ledger, step.out / SPENT_FILE) or _Ledger()
+        attempts = [*ledger.attempts, progress.estimated_usd]
+        _ = (step.out / SPENT_FILE).write_text(json.dumps({"attempts": attempts}) + "\n", encoding="utf-8")
+
     def _resume_args(self, step: Step) -> list[str]:
-        answers = step.out / "answers.jsonl"
-        if step.kind not in ("locomo", "longmemeval") or self.rerun or not answers.is_file():
+        if step.kind not in ("locomo", "longmemeval") or self.rerun:
             return []
-        if answers.stat().st_size == 0:
-            return []
-        # The runner empties answers.jsonl when it starts, so the earlier answers move aside first.
-        earlier = step.out / "answers.earlier.jsonl"
-        _ = answers.replace(earlier)
-        return ["--resume", str(earlier)]
+        earlier = merge_answers(step)
+        return [] if earlier is None else ["--resume", str(earlier)]
 
     def _budget_args(self, step: Step) -> list[str]:
         if not step.budgeted or self.budget is None:
@@ -361,212 +480,3 @@ def default_paths() -> tuple[Path, Path]:
         if not path.is_file():
             raise FileNotFoundError(f"{path} not found; run from a harness checkout with `uv run`")
     return run_sh, harness
-
-
-# Summary ---------------------------------------------------------------------------------------
-
-
-class _Rate(_Lax):
-    k: int
-    n: int
-    value: float | None
-
-
-class _DevMetrics(_Lax):
-    m1: _Rate
-    m2: _Rate
-    m3: int
-
-
-class _DevVerdict(_Lax):
-    passed: bool
-
-
-class _DevEngine(_Lax):
-    metrics: _DevMetrics
-    verdict: _DevVerdict | None = None
-
-
-class _DevSummary(_Lax):
-    engines: dict[str, _DevEngine]
-
-
-class _EngineIds(_Lax):
-    ids: dict[str, str]
-
-
-class _LocomoArm(_Lax):
-    n: int
-    f1: float | None
-    evidence_recall: float | None = None
-
-
-class _LocomoSummary(_Lax):
-    arms: dict[str, _LocomoArm]
-    failed: list[list[str]] = Field(default_factory=list)
-
-
-class _JudgedArm(_Lax):
-    judged_correct: float | None
-
-
-class _JudgedSummary(_Lax):
-    arms: dict[str, _JudgedArm]
-
-
-class _LmeRate(_Lax):
-    n: int
-    accuracy: float | None
-
-
-class _LmeArm(_LmeRate):
-    abstention: _LmeRate
-    evidence_recall: float | None = None
-
-
-class _LmeSummary(_Lax):
-    arms: dict[str, _LmeArm]
-    failed: list[list[str]] = Field(default_factory=list)
-
-
-class Row(StrictModel):
-    """One engine's line in the comparison table; None where a step was not configured or not done."""
-
-    id: str
-    arm: str
-    core: str | None
-    dev_m1: float | None = None
-    dev_m2: float | None = None
-    dev_m3: int | None = None
-    dev_passed: bool | None = None
-    locomo_f1: float | None = None
-    locomo_judged: float | None = None
-    locomo_evidence: float | None = None
-    locomo_failed: int | None = None
-    lme_accuracy: float | None = None
-    lme_abstention: float | None = None
-    lme_evidence: float | None = None
-    lme_failed: int | None = None
-
-
-def _read[T: BaseModel](model: type[T], path: Path) -> T | None:
-    """The summary at `path`, or None when it is missing or not in the shape expected."""
-    if not path.is_file():
-        return None
-    try:
-        return model.model_validate_json(path.read_text(encoding="utf-8"))
-    except ValidationError:
-        return None
-
-
-def _dev_row(row: Row, step: Step, name: str) -> Row:
-    latest = sorted(step.out.glob("*/summary.json"))[-1].parent
-    summary = _read(_DevSummary, latest / "summary.json")
-    ids = _read(_EngineIds, latest / "engine_ids.json")
-    if summary is None:
-        return row
-    blind = {engine: blind_id for blind_id, engine in (ids.ids if ids else {}).items()}
-    scored = summary.engines.get(blind.get(name, name))
-    if scored is None:
-        return row
-    return row.model_copy(update={
-        "dev_m1": scored.metrics.m1.value, "dev_m2": scored.metrics.m2.value, "dev_m3": scored.metrics.m3,
-        "dev_passed": None if scored.verdict is None else scored.verdict.passed,
-    })
-
-
-def _bench_row(row: Row, step: Step) -> Row:
-    path, arm = step.out / "summary.json", row.arm
-    if step.kind == "locomo" and (s := _read(_LocomoSummary, path)) and arm in s.arms:
-        return row.model_copy(update={
-            "locomo_f1": s.arms[arm].f1, "locomo_evidence": s.arms[arm].evidence_recall, "locomo_failed": len(s.failed),
-        })
-    if step.kind == "locomo-judge" and (j := _read(_JudgedSummary, path)) and arm in j.arms:
-        return row.model_copy(update={"locomo_judged": j.arms[arm].judged_correct})
-    if step.kind == "longmemeval" and (m := _read(_LmeSummary, path)) and arm in m.arms:
-        return row.model_copy(update={
-            "lme_accuracy": m.arms[arm].accuracy, "lme_abstention": m.arms[arm].abstention.accuracy,
-            "lme_evidence": m.arms[arm].evidence_recall, "lme_failed": len(m.failed),
-        })
-    return row
-
-
-def collect(cfg: ExtbenchRunConfig, steps: Sequence[Step]) -> list[Row]:
-    """One row per engine, in config order, from whatever the steps have written so far."""
-    engines = {e.id: e for e in cfg.engines}
-    rows = {e.id: Row(id=e.id, arm=e.arm, core=None if e.core is None else str(e.core)) for e in cfg.engines}
-    for step in steps:
-        if not is_done(step):
-            continue
-        for engine_id in step.engines:
-            if step.kind == "dev":
-                rows[engine_id] = _dev_row(rows[engine_id], step, engines[engine_id].dev_engine or "")
-            else:
-                rows[engine_id] = _bench_row(rows[engine_id], step)
-    return [rows[e.id] for e in cfg.engines]
-
-
-_COLUMNS: tuple[tuple[str, Callable[[Row], object]], ...] = (
-    ("engine", lambda r: r.id),
-    ("dev M1", lambda r: r.dev_m1),
-    ("dev M2", lambda r: r.dev_m2),
-    ("dev M3", lambda r: r.dev_m3),
-    ("dev pass", lambda r: r.dev_passed),
-    ("LoCoMo F1", lambda r: r.locomo_f1),
-    ("LoCoMo judged", lambda r: r.locomo_judged),
-    ("LoCoMo evidence", lambda r: r.locomo_evidence),
-    ("LME accuracy", lambda r: r.lme_accuracy),
-    ("LME abstention", lambda r: r.lme_abstention),
-    ("LME evidence", lambda r: r.lme_evidence),
-)
-_NOTE = (
-    "LoCoMo and LongMemEval-S columns are extbench results (a model answers and a model judges); "
-    + "they are not the pre-registered measurement. Dev columns come from `harness run`."
-)
-
-
-def _cell(value: object) -> str:
-    if value is None:
-        return "-"
-    if isinstance(value, bool):
-        return "yes" if value else "no"
-    if isinstance(value, float):
-        return f"{value:.3f}"
-    return str(value)
-
-
-def summary_markdown(cfg: ExtbenchRunConfig, rows: Sequence[Row], outcomes: Sequence[Outcome]) -> str:
-    """The comparison table, the settings it was made with, and what happened to each step."""
-    lines = [
-        f"# {cfg.name}",
-        "",
-        _NOTE,
-        "",
-        f"Reader `{cfg.reader}`, judge `{cfg.judge}`, k = {cfg.k}.",
-        "",
-        "| " + " | ".join(title for title, _ in _COLUMNS) + " |",
-        "| " + " | ".join("---" for _ in _COLUMNS) + " |",
-    ]
-    for row in rows:
-        cells = [_cell(value(row)) for _, value in _COLUMNS]
-        lines.append("| " + " | ".join(cells) + " |")
-    if outcomes:
-        lines += ["", "| step | status | detail |", "| --- | --- | --- |"]
-        lines += [f"| {o.key} | {o.status} | {o.detail} |" for o in outcomes]
-    return "\n".join(lines) + "\n"
-
-
-def write_summary(cfg: ExtbenchRunConfig, steps: Sequence[Step], outcomes: Sequence[Outcome]) -> Path:
-    """Write `<name>-summary.md` and `.json` under the runs directory; return the markdown path."""
-    rows = collect(cfg, steps)
-    out = cfg.root / "runs"
-    out.mkdir(parents=True, exist_ok=True)
-    md = out / f"{cfg.name}-summary.md"
-    _ = md.write_text(summary_markdown(cfg, rows, outcomes), encoding="utf-8")
-    payload = {
-        "name": cfg.name, "reader": cfg.reader, "judge": cfg.judge, "k": cfg.k,
-        "rows": [r.model_dump(mode="json") for r in rows],
-        "steps": [{"key": o.key, "status": o.status, "detail": o.detail} for o in outcomes],
-    }
-    _ = (out / f"{cfg.name}-summary.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    return md

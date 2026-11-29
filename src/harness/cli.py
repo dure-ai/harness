@@ -686,7 +686,8 @@ def extbench_run(
 ) -> None:
     """Run each engine on the dev set, LoCoMo and LongMemEval-S, skipping finished steps, and write one table.
 
-    Exits 1 when a step failed (the others still run and the table shows what finished), 2 when the
+    Exits 1 when a step failed or left questions out (the others still run, the table shows what
+    finished, and running again resumes), 2 when the
     config cannot be read or this is not a harness checkout with tools/extbench.
     """
     import shlex
@@ -695,11 +696,11 @@ def extbench_run(
         Execution,
         absolute_paths,
         default_paths,
-        is_done,
         load_run_config,
         plan,
-        write_summary,
+        state,
     )
+    from harness.extbench_summary import write_summary
 
     try:
         cfg = absolute_paths(load_run_config(config), Path.cwd())
@@ -713,13 +714,13 @@ def extbench_run(
     if dry_run:
         for step in steps:
             env = " ".join(f"{k}={shlex.quote(v)}" for k, v in sorted(step.env.items()))
-            typer.echo(f"{'done' if is_done(step) else 'todo'}  {step.key}\n    {env} {shlex.join(step.argv)}".rstrip())
+            typer.echo(f"{state(step)}  {step.key}\n    {env} {shlex.join(step.argv)}".rstrip())
         return
     outcomes = Execution(steps, cfg.budget, rerun=rerun).run()
     summary = write_summary(cfg, steps, outcomes)
     typer.echo(summary.read_text(encoding="utf-8"))
     typer.echo(f"written to {summary}")
-    if any(o.status in ("failed", "blocked") for o in outcomes):
+    if any(o.status in ("failed", "blocked", "incomplete") for o in outcomes):
         raise typer.Exit(1)
 
 
