@@ -24,7 +24,7 @@ from collections import defaultdict
 from datetime import timedelta
 from pathlib import Path
 
-from . import embedding, llm, memory
+from . import embedding, llm, memory, resume
 
 READER_PROMPT = (
     "I will give you several history chats between you and a user. Please answer the question based on "
@@ -184,12 +184,10 @@ def load(path: str | None) -> tuple[list[dict], dict]:
 
 
 def read_prior(path: str | None) -> dict[tuple[str, str], dict]:
-    """Rows of an earlier run's answers.jsonl, by (arm, question id)."""
+    """Rows of an earlier run's answers.jsonl, by (arm, question id); a line that does not parse is skipped."""
     if not path:
         return {}
-    with open(path, encoding="utf-8") as f:
-        rows = [json.loads(line) for line in f if line.strip()]
-    return {(r["arm"], r["question_id"]): r for r in rows}
+    return {(r["arm"], r["question_id"]): r for r in resume.read_rows(path) if "arm" in r and "question_id" in r}
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
