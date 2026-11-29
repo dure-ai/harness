@@ -28,7 +28,9 @@ engines:
 
 dev:
   scenarios: [scenarios/dev]
-  config: config/eval-v0.1.yaml
+  # A copy of config/eval-v0.1.yaml with a core_embedding block (README: Core 엔진을 로컬 Qwen으로),
+  # so the core engines get the same local index on the dev set as EXTBENCH_EMBED_URL gives them here.
+  config: config/eval-local.yaml
   blind_seed: null              # set one to reproduce; every dev group uses the same seed
 
 locomo:

@@ -123,6 +123,9 @@ uv run harness extbench run --config my-run.yaml --dry-run   # the steps, done o
 uv run harness extbench run --config my-run.yaml
 ```
 
+- Embeddings are set in two places, because the dev set goes through `harness run`: `EXTBENCH_EMBED_URL`
+  for LoCoMo and LongMemEval-S, and a `core_embedding` block in the eval config that `dev.config`
+  names. Without the block the core engines run without an index on the dev set only.
 - Steps: the dev set once per core checkout through `harness run` (the same `blind_seed` for each;
   `none` and `full` have no dev run), and per engine `run.sh locomo` then `run.sh judge` on its
   answers, and `run.sh longmemeval`. Relative paths in the config are taken against the directory
