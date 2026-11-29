@@ -96,7 +96,11 @@ Options worth knowing:
 - `--only conv-26,conv-30`, `--conversations N`, `--categories 1,2,3,4`, `--per-category N`
   make a run small. Categories: 1 multi-hop, 2 temporal, 3 open-domain, 4 single-hop. Category 5
   (adversarial) has no gold answer in the released file and is left out.
-- `--resume <answers.jsonl>` keeps the finished conversations of an earlier run as they are.
+- `--resume <answers.jsonl>` keeps every question an earlier run answered and asks only the
+  others, such as one whose recall failed; `kept` in the summary lists them as
+  `[arm, conversation, question index]`. A line that does not parse is skipped, so that question
+  is asked again. A conversation with questions left is stored again (a tool reuses its stored
+  history).
 - `--budget <usd>` stops before a conversation whose estimated cost would pass the amount. The
   estimate uses `--price` for the reader and `--per-record` for a tool storing one record.
 - `--workers N` is the number of reader calls in flight. Keep it at 2 with the `full` arm.

@@ -24,7 +24,7 @@ from pathlib import Path
 
 from nltk.stem import PorterStemmer
 
-from . import embedding, llm, memory
+from . import embedding, llm, memory, resume
 
 QA_PROMPT = """
 Based on the above context, write an answer in the form of a short phrase for the following question. Answer with exact words from the context whenever possible.
@@ -107,8 +107,8 @@ def records_of(conv: dict, unit: str = "turn", times: str = "session") -> tuple[
     return out, by_dia
 
 
-def main() -> None:
-    """Run the arms over the conversations and write answers, retrieved texts and a summary."""
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """The command line; see the README for what each option does."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True)
     ap.add_argument("--root", required=True, help="bench directory (cache/, cwd/, runs/)")
@@ -124,12 +124,56 @@ def main() -> None:
     ap.add_argument("--per-category", type=int, default=None, help="first N questions per category per conversation")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--name", default=None)
-    ap.add_argument("--resume", default=None, help="answers.jsonl of an earlier run; its finished conversations are kept as they are")
+    ap.add_argument("--resume", default=None,
+                    help="answers.jsonl of an earlier run; its answered questions are kept, the others are asked")
     ap.add_argument("--budget", type=float, default=None, help="stop before a conversation that would pass this (USD, estimated)")
     ap.add_argument("--per-record", type=float, default=0.001, help="estimated USD a tool spends storing one record")
     ap.add_argument("--price", default="0.15,0.60", help="reader USD per million input,output tokens")
-    args = ap.parse_args()
+    return ap.parse_args(argv)
 
+
+def append_lines(path: Path, items: list[dict]) -> None:
+    """Append JSON lines, so a stopped run keeps what it finished."""
+    with open(path, "a", encoding="utf-8") as f:
+        f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in items)
+
+
+def conversations(args: argparse.Namespace) -> list[dict]:
+    """The conversations to run, in file order.
+
+    Raises:
+        SystemExit: If `--only` names a conversation that is not in the data.
+    """
+    data = json.loads(Path(args.data).read_text(encoding="utf-8"))[: args.conversations]
+    if not args.only:
+        return data
+    wanted = set(args.only.split(","))
+    if missing := wanted - {c["sample_id"] for c in data}:
+        raise SystemExit(f"no such conversation: {sorted(missing)}")
+    return [c for c in data if c["sample_id"] in wanted]
+
+
+def summarize(rows: list[dict], arms: list[str], ingest: Counter) -> dict:
+    """F1, evidence recall and prompt size per arm, overall and per category."""
+    out = {}
+    mean = lambda xs: round(sum(xs) / len(xs), 4) if xs else None  # noqa: E731
+    for arm in arms:
+        mine = [r for r in rows if r["arm"] == arm]
+        by_cat = defaultdict(list)
+        for r in mine:
+            by_cat[r["category"]].append(r)
+        out[arm] = {
+            "n": len(mine), "f1": mean([r["f1"] for r in mine]), "ingest_seconds": round(ingest[arm], 1),
+            "evidence_recall": mean([r["evidence_recall"] for r in mine if r["evidence_recall"] is not None]),
+            "prompt_chars": mean([r["prompt_chars"] for r in mine]),
+            "by_category": {NAMES[c]: {"n": len(v), "f1": mean([r["f1"] for r in v])} for c, v in sorted(by_cat.items())},
+        }
+    return out
+
+
+def main(argv: list[str] | None = None) -> Path:
+    """Run the arms over the conversations and write answers, retrieved texts and a summary; return the run directory."""
+    args = parse_args(argv)
     root = Path(args.root)
     model = llm.make(args.model, root, args.workers, max_tokens=32)  # official: 32 tokens, temperature 0
     engines = any(a.startswith("engine:") for a in args.arm)
@@ -138,19 +182,14 @@ def main() -> None:
     if embedder is not None:  # closed however the run ends
         atexit.register(embedder.close)
     cats = {int(c) for c in args.categories.split(",")}
-    data = json.load(open(args.data))[: args.conversations]
-    if args.only:
-        wanted = set(args.only.split(","))
-        if missing := wanted - {c["sample_id"] for c in data}:
-            raise SystemExit(f"no such conversation: {sorted(missing)}")
-        data = [c for c in data if c["sample_id"] in wanted]
+    data = conversations(args)
     rows = []
     ingest: Counter = Counter()
     name = args.name or time.strftime("locomo-%Y%m%d-%H%M%S")
     out = root / "runs" / name
     out.mkdir(parents=True, exist_ok=True)
     (out / "answers.jsonl").write_text("")
-    if not args.resume:  # on a resume the kept conversations' retrieved texts stay where they are
+    if not args.resume:  # on a resume the kept questions' retrieved texts stay where they are
         (out / "retrieved.jsonl").write_text("")
     p_in, p_out = (float(x) / 1e6 for x in args.price.split(","))
     stored_now = 0  # records this run had a tool store
@@ -159,22 +198,19 @@ def main() -> None:
     def spent() -> float:
         return model.usage["input"] * p_in + model.usage["output"] * p_out + stored_now * args.per_record
 
-    prior = defaultdict(list)
-    if args.resume:
-        for line in open(args.resume):
-            r = json.loads(line)
-            prior[(r["arm"], r["conversation"])].append(r)
+    prior = resume.locomo_prior(args.resume)
     kept = []
 
     for arm in args.arm:
         for conv in data:
-            if (arm, conv["sample_id"]) in prior:  # written only once a conversation was finished
-                mine = prior[(arm, conv["sample_id"])]
+            questions = resume.locomo_questions(conv, cats, args.per_category)
+            mine, todo = resume.locomo_split(arm, conv["sample_id"], questions, prior)
+            if mine:
                 rows.extend(mine)
-                kept.append([arm, conv["sample_id"]])
-                with open(out / "answers.jsonl", "a") as f:
-                    f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in mine)
+                kept.extend([arm, conv["sample_id"], r["q"]] for r in mine)
+                append_lines(out / "answers.jsonl", mine)
                 print(f"{arm} {conv['sample_id']}: {len(mine)} questions kept from the earlier run", flush=True)
+            if not todo:
                 continue
             records, by_dia = records_of(conv, args.unit, args.times)
             # A tool keeps what it was given, times included, so histories stored with other times are not reused.
@@ -195,16 +231,10 @@ def main() -> None:
             ingest[arm] += getattr(mem, "ingest_seconds", 0.0)
             c = conv["conversation"]
             start = CONV_START.format(c["speaker_a"], c["speaker_b"])
-            taken: Counter = Counter()
             jobs = []
             retrieved = []
-            for i, qa in enumerate(conv["qa"]):
+            for i, qa in todo:
                 cat = qa["category"]
-                if cat not in cats or "answer" not in qa:
-                    continue
-                taken[cat] += 1
-                if args.per_category and taken[cat] > args.per_category:
-                    continue
                 question = qa["question"] + (" Use DATE of CONVERSATION to answer with an approximate date."
                                              if cat == 2 else "")
                 try:
@@ -230,10 +260,8 @@ def main() -> None:
                              "question": qa["question"], "answer": qa["answer"], "prediction": text.strip(),
                              "f1": score(qa["category"], text.strip(), qa["answer"]), "evidence_recall": found,
                              "handed": n, "prompt_chars": len(prompt)})
-            with open(out / "answers.jsonl", "a") as f:
-                f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rows[done:])
-            with open(out / "retrieved.jsonl", "a") as f:
-                f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in retrieved)
+            append_lines(out / "answers.jsonl", rows[done:])
+            append_lines(out / "retrieved.jsonl", retrieved)
             print(f"{arm} {conv['sample_id']}: {len(jobs)} questions, ingest {getattr(mem, 'ingest_seconds', 0.0)}s, "
                   f"estimated spend {spent():.2f}", flush=True)
 
@@ -243,23 +271,13 @@ def main() -> None:
                      "estimated_usd": round(spent(), 2), "records_stored": stored_now, "per_record_usd": args.per_record,
                      "core": memory.core_facts() if engines else None, "embedding": embed_settings,
                      "embedding_cache": None if embedder is None else {"hits": embedder.hits, "misses": embedder.misses},
-                     "skipped_for_budget": skipped, "kept_from": args.resume, "kept": kept, "failed": failed, "arms": {}}
-    for arm in args.arm:
-        mine = [r for r in rows if r["arm"] == arm]
-        by_cat = defaultdict(list)
-        for r in mine:
-            by_cat[r["category"]].append(r)
-        mean = lambda xs: round(sum(xs) / len(xs), 4) if xs else None  # noqa: E731
-        summary["arms"][arm] = {
-            "n": len(mine), "f1": mean([r["f1"] for r in mine]), "ingest_seconds": round(ingest[arm], 1),
-            "evidence_recall": mean([r["evidence_recall"] for r in mine if r["evidence_recall"] is not None]),
-            "prompt_chars": mean([r["prompt_chars"] for r in mine]),
-            "by_category": {NAMES[c]: {"n": len(v), "f1": mean([r["f1"] for r in v])} for c, v in sorted(by_cat.items())},
-        }
+                     "skipped_for_budget": skipped, "kept_from": args.resume, "kept": kept, "failed": failed,
+                     "arms": summarize(rows, args.arm, ingest)}
     (out / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     print("written to", out)
+    return out
 
 
 if __name__ == "__main__":
-    main()
+    _ = main()

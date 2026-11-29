@@ -248,3 +248,22 @@ def test_resume_keeps_the_retrieved_texts_of_finished_questions(
     # Assert
     retrieved = [json.loads(line)["question_id"] for line in (out / "retrieved.jsonl").read_text().splitlines()]
     assert retrieved == ["q1", "q2"]
+
+
+def test_resume_skips_a_truncated_line_and_asks_that_question_again(
+    tmp_path: Path, backends: dict[str, FakeBackend]
+) -> None:
+    # Arrange: a run stopped while writing its second answer
+    data = write_lme(tmp_path / "lme.json", [entry("q1"), entry("q2")])
+    _ = run(tmp_path, data, "--arm", "full")
+    lines = (tmp_path / "bench" / "runs" / "r" / "answers.jsonl").read_text().splitlines()
+    earlier = tmp_path / "earlier.jsonl"
+    _ = earlier.write_text(lines[0] + "\n" + lines[1][:20])
+
+    # Act
+    summary = run(tmp_path, data, "--arm", "full", "--resume", str(earlier))
+
+    # Assert
+    assert summary["kept"] == [["full", "q1"]]
+    assert summary["calls"]["reader"] == 1
+    assert summary["arms"]["full"]["n"] == 2
