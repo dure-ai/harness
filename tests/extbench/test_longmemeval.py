@@ -108,7 +108,7 @@ def test_abstention_questions_get_the_abstention_prompt_whatever_their_type() ->
 
 def test_unknown_question_type_stops_the_run() -> None:
     # Act / Assert
-    with pytest.raises(SystemExit, match="no judge prompt"):
+    with pytest.raises(ValueError, match="no judge prompt"):
         _ = longmemeval.judge_prompt(entry(qtype="made-up"), "x")
 
 
@@ -225,3 +225,44 @@ def test_locomo_judge_takes_a_local_model_or_a_bare_claude_name(monkeypatch: pyt
     assert local.describe()["base_url"] == "http://127.0.0.1:8081/v1"
     assert local.system == judge.SYSTEM
     assert isinstance(cli, llm.ClaudeCli) and cli.model == "claude-sonnet-5-5" and cli.system == judge.SYSTEM
+
+
+def test_a_reader_failure_fails_that_question_and_the_run_goes_on(
+    tmp_path: Path, backends: dict[str, FakeBackend], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Arrange
+    data = write_lme(tmp_path / "lme.json", [entry("q1"), entry("q2")])
+    real_ask = FakeBackend.ask
+
+    def ask(self: FakeBackend, prompt: str) -> str:
+        if self.role == "reader" and self.calls == 0:
+            self.calls += 1
+            raise RuntimeError("model call failed 10 times: timeout")
+        return real_ask(self, prompt)
+
+    monkeypatch.setattr(FakeBackend, "ask", ask)
+
+    # Act
+    summary = run(tmp_path, data, "--arm", "full")
+
+    # Assert
+    assert [f[:2] for f in summary["failed"]] == [["full", "q1"]]
+    assert summary["arms"]["full"]["n"] == 1
+
+
+def test_resume_keeps_the_retrieved_texts_of_finished_questions(
+    tmp_path: Path, backends: dict[str, FakeBackend]
+) -> None:
+    # Arrange
+    data = write_lme(tmp_path / "lme.json", [entry("q1"), entry("q2")])
+    _ = run(tmp_path, data, "--arm", PROMOTE_ALL, "--only", "q1")
+    out = tmp_path / "bench" / "runs" / "r"
+    earlier = tmp_path / "earlier.jsonl"
+    _ = earlier.write_text((out / "answers.jsonl").read_text())
+
+    # Act
+    _ = run(tmp_path, data, "--arm", PROMOTE_ALL, "--resume", str(earlier))
+
+    # Assert
+    retrieved = [json.loads(line)["question_id"] for line in (out / "retrieved.jsonl").read_text().splitlines()]
+    assert retrieved == ["q1", "q2"]

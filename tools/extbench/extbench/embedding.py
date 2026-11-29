@@ -64,8 +64,17 @@ class CachedEmbedder:
 
     @property
     def failure(self) -> Exception | None:
-        """The transport's first failure, which the engine arm checks after each step."""
+        """The transport's first failure since `new_history`, which the engine arm checks after each step."""
         return self.inner.failure
+
+    def new_history(self) -> None:
+        """Forget an earlier history's failure.
+
+        The transport keeps its first failure for good, which suits the harness's one engine per
+        scenario. Here one embedder serves every history of a run, so without this a single
+        timeout would fail every later question and arm.
+        """
+        self.inner.failure = None
 
     @property
     def dim(self) -> int:

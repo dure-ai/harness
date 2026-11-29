@@ -78,6 +78,7 @@ class EngineMemory:
         if embedder is not None:
             if group_threshold is None:
                 raise ValueError("an embedder needs a group threshold")
+            embedder.new_history()
             index = Index(db.vectors, embedder, group_threshold, db.transaction)
         self.embedder = embedder
         self.rt = Runtime(getattr(importlib.import_module(module), cls)(), db.events, db.knowledge,

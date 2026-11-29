@@ -13,6 +13,7 @@ Categories in the data: 1 multi-hop, 2 temporal, 3 open-domain, 4 single-hop, 5 
 """
 
 import argparse
+import atexit
 import json
 import re
 import string
@@ -134,6 +135,8 @@ def main() -> None:
     engines = any(a.startswith("engine:") for a in args.arm)
     embed_settings = embedding.settings_from_env() if engines else None
     embedder = embedding.make(embed_settings, root) if embed_settings else None
+    if embedder is not None:  # closed however the run ends
+        atexit.register(embedder.close)
     cats = {int(c) for c in args.categories.split(",")}
     data = json.load(open(args.data))[: args.conversations]
     if args.only:
@@ -147,7 +150,8 @@ def main() -> None:
     out = root / "runs" / name
     out.mkdir(parents=True, exist_ok=True)
     (out / "answers.jsonl").write_text("")
-    (out / "retrieved.jsonl").write_text("")
+    if not args.resume:  # on a resume the kept conversations' retrieved texts stay where they are
+        (out / "retrieved.jsonl").write_text("")
     p_in, p_out = (float(x) / 1e6 for x in args.price.split(","))
     stored_now = 0  # records this run had a tool store
     skipped, failed = [], []
@@ -252,11 +256,9 @@ def main() -> None:
             "prompt_chars": mean([r["prompt_chars"] for r in mine]),
             "by_category": {NAMES[c]: {"n": len(v), "f1": mean([r["f1"] for r in v])} for c, v in sorted(by_cat.items())},
         }
-    (out / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False))
+    (out / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     print("written to", out)
-    if embedder is not None:
-        embedder.close()
 
 
 if __name__ == "__main__":
