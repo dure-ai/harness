@@ -5,11 +5,13 @@ This only chains commands that already exist and reads what they write. The dev 
 model judges. Those are not the pre-registered measurement, so their outputs stay in their own
 run directories and the summary names them as extbench results.
 
-Each step is one subprocess. A step whose `summary.json` exists is done and is skipped; a step
-stopped part-way is run again with `--resume` on the answers it had written. A failed step is
-recorded and the others still run.
+Each step is one subprocess. A step whose summary was written by an attempt with its current
+command line is done and is skipped; a step stopped part-way is run again with `--resume` on the
+answers it had written. A step whose command line changed starts again from nothing. A failed
+step is recorded and the others still run.
 """
 
+import hashlib
 import json
 import os
 import subprocess
@@ -136,6 +138,8 @@ class Step:
         engines: The engine ids the step covers.
         budgeted: Whether the step takes `--budget` (the remaining amount at the time it starts).
         after: The key of a step that must be done first.
+        reads: The command line of the step whose outputs this one reads; a change there makes
+            this step's outputs stale although its own command line is the same.
     """
 
     key: str
@@ -146,6 +150,14 @@ class Step:
     engines: tuple[str, ...]
     budgeted: bool = False
     after: str | None = None
+    reads: tuple[str, ...] = ()
+
+    @property
+    def reads_digest(self) -> str | None:
+        """A short hash of `reads`, or None when the step reads no other step."""
+        if not self.reads:
+            return None
+        return hashlib.sha256(json.dumps(list(self.reads)).encode()).hexdigest()[:16]
 
 
 def _run_dir(cfg: ExtbenchRunConfig, kind: str, suffix: str) -> tuple[str, Path]:
@@ -203,7 +215,7 @@ def _locomo_steps(cfg: ExtbenchRunConfig, run_sh: Path, engine: EngineSpec) -> l
     judge_argv = (str(run_sh), "judge", "--model", cfg.judge, "--name", judged_name,
                   "--answers", str(out / "answers.jsonl"))
     judge = Step(f"locomo-judge/{engine.id}", "locomo-judge", judge_argv, env, judged_out, (engine.id,),
-                 after=run.key)
+                 after=run.key, reads=run.argv)
     return [run, judge]
 
 
@@ -261,7 +273,7 @@ def plan(cfg: ExtbenchRunConfig, run_sh: Path, harness: Path, base: Path | None 
     return steps
 
 
-STEP_FILE = "extbench-step.json"  # the command line a step's outputs were made with
+STEP_FILE = "extbench-step.json"  # the command line a step's outputs were made with, and its summary
 SPENT_FILE = "extbench-spent.json"  # estimated USD of every attempt of a step
 EARLIER = "answers.earlier.jsonl"  # every answer a step has written, across attempts
 StepState = Literal["todo", "partial", "done"]
@@ -284,7 +296,22 @@ def read_model[T: BaseModel](model: type[T], path: Path) -> T | None:
 
 
 class _StepRecord(LaxModel):
+    """What `STEP_FILE` holds.
+
+    Attributes:
+        argv: The command line of the attempts whose outputs are in the step's directory.
+        reads: `Step.reads_digest` when they were made.
+        summary: The summary an attempt with this command line wrote, relative to the step's
+            directory; None until one has.
+    """
+
     argv: list[str]
+    reads: str | None = None
+    summary: str | None = None
+
+    def matches(self, step: Step) -> bool:
+        """Whether outputs made under this record are outputs of `step` as it is now."""
+        return self.argv == list(step.argv) and self.reads == step.reads_digest
 
 
 class _Progress(LaxModel):
@@ -297,25 +324,47 @@ class _Ledger(LaxModel):
     attempts: list[float] = Field(default_factory=list)
 
 
-def summary_path(step: Step) -> Path | None:
-    """The summary a step wrote (for dev: the latest run's), or None."""
+def summary_candidates(step: Step) -> list[Path]:
+    """Every summary file in the step's directory (for dev: one per run directory), in name order."""
+    if not step.out.is_dir():
+        return []
     if step.kind == "dev":
-        found = sorted(step.out.glob("*/summary.json")) if step.out.is_dir() else []
-        return found[-1] if found else None
+        return sorted(step.out.glob("*/summary.json"))
     path = step.out / "summary.json"
+    return [path] if path.is_file() else []
+
+
+def write_record(step: Step, summary: Path | None) -> None:
+    """Record that the step's outputs are made with its current command line, and which summary is its own."""
+    record = _StepRecord(argv=list(step.argv), reads=step.reads_digest,
+                         summary=None if summary is None else summary.relative_to(step.out).as_posix())
+    step.out.mkdir(parents=True, exist_ok=True)
+    _ = (step.out / STEP_FILE).write_text(record.model_dump_json() + "\n", encoding="utf-8")
+
+
+def summary_path(step: Step) -> Path | None:
+    """The summary an attempt with the step's current command line wrote, or None.
+
+    Only the file named in `STEP_FILE` counts, so a summary left by an older command line, or
+    (for dev) another run directory, is never read as this step's.
+    """
+    record = read_model(_StepRecord, step.out / STEP_FILE)
+    if record is None or record.summary is None or not record.matches(step):
+        return None
+    path = step.out / record.summary
     return path if path.is_file() else None
 
 
 def state(step: Step) -> StepState:
     """Whether a step is still to run, ran but left questions out, or is done.
 
-    Its outputs count only when they were made with the step's current command line, so a
-    changed model, `k` or question count runs it again. A summary that lists questions skipped
-    for the budget or failed is partial: running again resumes it.
+    Its outputs count only when they were made with the step's current command line (and, for
+    the judge, its LoCoMo run's), so a changed model, `k` or question count runs it again. A
+    summary that lists questions skipped for the budget or failed is partial: running again
+    resumes it.
     """
-    record = read_model(_StepRecord, step.out / STEP_FILE)
     summary = summary_path(step)
-    if record is None or summary is None or record.argv != list(step.argv):
+    if summary is None:
         return "todo"
     progress = read_model(_Progress, summary)
     if progress is None:
@@ -395,8 +444,14 @@ def run_subprocess(argv: Sequence[str], env: Mapping[str, str]) -> int:
     return subprocess.run(list(argv), env={**os.environ, **env}, check=False).returncode
 
 
-def _mtime(path: Path | None) -> int | None:
-    return None if path is None else path.stat().st_mtime_ns
+def _mtimes(step: Step) -> dict[Path, int]:
+    return {path: path.stat().st_mtime_ns for path in summary_candidates(step)}
+
+
+def _written(step: Step, before: Mapping[Path, int]) -> Path | None:
+    """The summary the attempt just wrote: new or changed since `before`; the last by name if several."""
+    changed = [path for path, mtime in _mtimes(step).items() if before.get(path) != mtime]
+    return changed[-1] if changed else None
 
 
 @dataclass
@@ -427,16 +482,17 @@ class Execution:
         return self.outcomes
 
     def _attempt(self, step: Step) -> Outcome:
-        if self.rerun:
+        record = read_model(_StepRecord, step.out / STEP_FILE)
+        resuming = not self.rerun and record is not None and record.matches(step)
+        if not resuming:
             self._clear(step)
-        argv = list(step.argv) + self._resume_args(step) + self._budget_args(step)
-        step.out.mkdir(parents=True, exist_ok=True)
-        _ = (step.out / STEP_FILE).write_text(json.dumps({"argv": list(step.argv)}) + "\n", encoding="utf-8")
-        before = _mtime(summary_path(step))
+            write_record(step, None)
+        argv = list(step.argv) + (self._resume_args(step) if resuming else []) + self._budget_args(step)
+        before = _mtimes(step)
         code = self.runner(argv, step.env)
-        summary = summary_path(step)
-        if summary is not None and _mtime(summary) != before:
+        if (summary := _written(step, before)) is not None:
             self._record_spend(step, summary)
+            write_record(step, summary)
         now = state(step)
         if code == 0 and now == "done":
             return Outcome(step.key, "done")
@@ -445,7 +501,13 @@ class Execution:
         return Outcome(step.key, "failed", f"exit code {code}")
 
     def _clear(self, step: Step) -> None:
-        for name in ("summary.json", STEP_FILE, EARLIER):
+        """Remove what an older command line or attempt left, before a run from scratch.
+
+        `SPENT_FILE` stays: what was spent counts against the budget whatever it bought. Dev run
+        directories stay too; `summary_path` reads only the one `STEP_FILE` names.
+        """
+        names = (STEP_FILE,) if step.kind == "dev" else (STEP_FILE, "summary.json", "answers.jsonl", EARLIER)
+        for name in names:
             (step.out / name).unlink(missing_ok=True)
 
     def _record_spend(self, step: Step, summary: Path) -> None:
@@ -457,7 +519,7 @@ class Execution:
         _ = (step.out / SPENT_FILE).write_text(json.dumps({"attempts": attempts}) + "\n", encoding="utf-8")
 
     def _resume_args(self, step: Step) -> list[str]:
-        if step.kind not in ("locomo", "longmemeval") or self.rerun:
+        if step.kind not in ("locomo", "longmemeval"):
             return []
         earlier = merge_answers(step)
         return [] if earlier is None else ["--resume", str(earlier)]

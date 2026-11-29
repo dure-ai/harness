@@ -118,7 +118,9 @@ def _dev_row(row: Row, step: Step, name: str) -> Row:
 
 
 def _bench_row(row: Row, step: Step) -> Row:
-    path, arm = step.out / "summary.json", row.arm
+    path, arm = summary_path(step), row.arm
+    if path is None:
+        return row
     if step.kind == "locomo" and (s := read_model(_LocomoSummary, path)) and arm in s.arms:
         return row.model_copy(update={
             "locomo_f1": s.arms[arm].f1, "locomo_evidence": s.arms[arm].evidence_recall, "locomo_failed": len(s.failed),

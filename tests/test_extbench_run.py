@@ -46,10 +46,10 @@ def write_json(path: Path, data: object) -> None:
 
 
 def finish(step: xr.Step, summary: object | None = None) -> None:
-    """Leave the outputs a finished attempt of `step` leaves: its command line and its summary."""
-    write_json(step.out / xr.STEP_FILE, {"argv": list(step.argv)})
+    """Leave the outputs a finished attempt of `step` leaves: its summary, and its record naming it."""
     target = step.out / "20261129-000000" / "summary.json" if step.kind == "dev" else step.out / "summary.json"
     write_json(target, {} if summary is None else summary)
+    xr.write_record(step, target)
 
 
 class FakeRunner:
@@ -192,6 +192,7 @@ def test_an_interrupted_step_resumes_from_its_answers(tmp_path: Path) -> None:
     # Arrange
     steps = xr.plan(config(tmp_path, dev=None, locomo=None, engines=[{"id": "full", "arm": "full"}]), RUN_SH, HARNESS)
     step = steps[0]
+    xr.write_record(step, None)  # written before every attempt
     write_json(step.out / "answers.jsonl", {"arm": "full", "question_id": "q1"})
     runner = FakeRunner(steps)
 
@@ -237,7 +238,7 @@ def test_summary_maps_blind_dev_ids_back_and_reads_every_benchmark(tmp_path: Pat
 
     # Act
     for step in steps.values():
-        write_json(step.out / xr.STEP_FILE, {"argv": list(step.argv)})
+        xr.write_record(step, xr.summary_candidates(step)[-1])
     [row] = xs.collect(cfg, list(steps.values()))
     md = xs.write_summary(cfg, list(steps.values()), [xr.Outcome("dev/supersede", "done")]).read_text()
 
@@ -343,6 +344,7 @@ def test_a_step_made_with_another_command_line_runs_again(tmp_path: Path) -> Non
 def test_answers_survive_an_attempt_that_dies_at_once_and_are_merged_into_the_next(tmp_path: Path) -> None:
     # Arrange
     [step] = xr.plan(config(tmp_path, dev=None, locomo=None, engines=[{"id": "full", "arm": "full"}]), RUN_SH, HARNESS)
+    xr.write_record(step, None)  # written before every attempt
     write_json(step.out / "answers.jsonl", {"arm": "full", "question_id": "q1", "correct": False})
 
     def dies(argv: Sequence[str], env: Mapping[str, str]) -> int:
@@ -430,3 +432,144 @@ def test_a_dev_core_goes_ahead_of_an_inherited_pythonpath(tmp_path: Path, monkey
 
     # Assert
     assert step.env == {"PYTHONPATH": os.pathsep.join(["/w/core-ledger/src", "/inherited"])}
+
+
+def one_step(tmp_path: Path, **over: object) -> xr.Step:
+    cfg = config(tmp_path, dev=None, locomo=None, engines=[{"id": "full", "arm": "full"}], **over)
+    [step] = xr.plan(cfg, RUN_SH, HARNESS)
+    return step
+
+
+def leaves_answers_and_a_partial_summary(step: xr.Step) -> xr.Runner:
+    def runner(argv: Sequence[str], env: Mapping[str, str]) -> int:
+        write_json(step.out / "answers.jsonl", {"arm": "full", "question_id": "q1"})
+        write_json(step.out / "summary.json", {"skipped_for_budget": [["full", "q2"]]})
+        return 0
+
+    return runner
+
+
+def test_a_changed_command_line_starts_from_scratch_without_the_old_answers(tmp_path: Path) -> None:
+    # Arrange: a partial run with k=20 left answers behind
+    old = one_step(tmp_path)
+    _ = xr.Execution([old], None, leaves_answers_and_a_partial_summary(old)).run()
+    new = one_step(tmp_path, k=10)
+    seen: list[tuple[list[str], bool, bool]] = []
+
+    def runner(argv: Sequence[str], env: Mapping[str, str]) -> int:
+        seen.append((list(argv), (new.out / xr.EARLIER).exists(), (new.out / "answers.jsonl").exists()))
+        write_json(new.out / "summary.json", {})
+        return 0
+
+    # Act
+    outcomes = xr.Execution([new], None, runner).run()
+
+    # Assert
+    [(argv, earlier_left, answers_left)] = seen
+    assert "--resume" not in argv
+    assert not earlier_left and not answers_left
+    assert [o.status for o in outcomes] == ["done"]
+
+
+def test_a_new_command_line_that_dies_before_its_summary_is_not_done(tmp_path: Path) -> None:
+    # Arrange
+    old = one_step(tmp_path)
+    _ = xr.Execution([old], None, FakeRunner([old])).run()
+    new = one_step(tmp_path, k=10)
+
+    # Act
+    outcomes = xr.Execution([new], None, lambda argv, env: 1).run()
+
+    # Assert
+    assert [o.status for o in outcomes] == ["failed"]
+    assert xr.state(new) == "todo"
+    assert xr.state(old) == "todo"
+
+
+@pytest.mark.parametrize("rerun", [False, True])
+def test_a_dev_attempt_that_dies_does_not_pass_off_an_older_run_directory(tmp_path: Path, rerun: bool) -> None:
+    # Arrange: the dev out directory holds a finished run of the old command line
+    old = by_key(xr.plan(config(tmp_path), RUN_SH, HARNESS))["dev/ledger"]
+    finish(old)
+    seed = 7 if rerun else 8
+    dev = {"scenarios": ["scenarios/dev"], "blind_seed": seed}
+    new = by_key(xr.plan(config(tmp_path, dev=dev), RUN_SH, HARNESS))["dev/ledger"]
+
+    # Act
+    outcomes = xr.Execution([new], None, lambda argv, env: 1, rerun=rerun).run()
+
+    # Assert
+    assert [o.status for o in outcomes] == ["failed"]
+    assert (old.out / "20261129-000000" / "summary.json").is_file()  # a run directory is never deleted
+    assert xr.state(new) == "todo"
+    assert xr.summary_path(new) is None
+
+
+def test_a_dev_step_reads_the_run_directory_its_attempt_wrote(tmp_path: Path) -> None:
+    # Arrange: an older run directory sorts after the one this attempt writes
+    step = by_key(xr.plan(config(tmp_path), RUN_SH, HARNESS))["dev/ledger"]
+    write_json(step.out / "29991231-000000" / "summary.json", {"stale": True})
+
+    def runner(argv: Sequence[str], env: Mapping[str, str]) -> int:
+        write_json(step.out / "20261129-000000" / "summary.json", {})
+        return 0
+
+    # Act
+    outcomes = xr.Execution([step], None, runner).run()
+
+    # Assert
+    assert [o.status for o in outcomes] == ["done"]
+    assert xr.summary_path(step) == step.out / "20261129-000000" / "summary.json"
+
+
+def test_a_judge_runs_again_when_its_locomo_run_changes(tmp_path: Path) -> None:
+    # Arrange
+    old = by_key(xr.plan(config(tmp_path), RUN_SH, HARNESS))
+    finish(old["locomo/full"])
+    finish(old["locomo-judge/full"])
+    new = by_key(xr.plan(config(tmp_path, k=10), RUN_SH, HARNESS))
+
+    # Act
+    states = (xr.state(old["locomo-judge/full"]), xr.state(new["locomo-judge/full"]))
+
+    # Assert
+    assert new["locomo-judge/full"].argv == old["locomo-judge/full"].argv
+    assert states == ("done", "todo")
+
+
+def test_merge_keeps_one_line_per_locomo_question_and_skips_a_malformed_line(tmp_path: Path) -> None:
+    # Arrange
+    step = by_key(xr.plan(config(tmp_path), RUN_SH, HARNESS))["locomo/full"]
+    row = lambda q, f1: json.dumps({"arm": "full", "conversation": "conv-1", "q": q, "f1": f1})  # noqa: E731
+    _ = (step.out).mkdir(parents=True)
+    _ = (step.out / xr.EARLIER).write_text(row(0, 0.1) + "\n" + row(1, 0.2) + "\n")
+    _ = (step.out / "answers.jsonl").write_text(row(0, 0.9) + "\n" + '{"arm": "full", "conv' + "\n" + row(2, 0.3) + "\n")
+
+    # Act
+    earlier = xr.merge_answers(step)
+
+    # Assert
+    assert earlier is not None
+    rows = [json.loads(line) for line in earlier.read_text().splitlines()]
+    assert [(r["q"], r["f1"]) for r in rows] == [(0, 0.9), (1, 0.2), (2, 0.3)]
+
+
+def test_rerun_clears_the_earlier_answers_and_does_not_resume(tmp_path: Path) -> None:
+    # Arrange
+    step = one_step(tmp_path)
+    _ = xr.Execution([step], None, leaves_answers_and_a_partial_summary(step)).run()
+    _ = xr.merge_answers(step)
+    seen: list[tuple[list[str], bool]] = []
+
+    def runner(argv: Sequence[str], env: Mapping[str, str]) -> int:
+        seen.append((list(argv), (step.out / xr.EARLIER).exists()))
+        write_json(step.out / "summary.json", {})
+        return 0
+
+    # Act
+    _ = xr.Execution([step], None, runner, rerun=True).run()
+
+    # Assert
+    [(argv, earlier_left)] = seen
+    assert "--resume" not in argv
+    assert not earlier_left

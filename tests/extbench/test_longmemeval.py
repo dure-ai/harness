@@ -285,3 +285,18 @@ def test_resume_skips_a_truncated_line_and_asks_that_question_again(
     assert summary["kept"] == [["full", "q1"]]
     assert summary["calls"]["reader"] == 1
     assert summary["arms"]["full"]["n"] == 2
+
+
+def test_a_judge_without_its_own_endpoint_uses_the_reader_one(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    # Arrange
+    monkeypatch.setenv("EXTBENCH_BASE_URL", "http://127.0.0.1:8080/v1")
+    monkeypatch.setenv("EXTBENCH_API_KEY", "local")
+    for name in ("EXTBENCH_JUDGE_BASE_URL", "EXTBENCH_JUDGE_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+
+    # Act
+    reader = llm.make("openai:qwen", tmp_path)
+    judge = llm.make("openai:gemma", tmp_path, prefix="EXTBENCH_JUDGE")
+
+    # Assert
+    assert judge.describe()["base_url"] == reader.describe()["base_url"] == "http://127.0.0.1:8080/v1"

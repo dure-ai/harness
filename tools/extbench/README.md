@@ -134,19 +134,25 @@ uv run harness extbench run --config my-run.yaml
   `none` and `full` have no dev run), and per engine `run.sh locomo` then `run.sh judge` on its
   answers, and `run.sh longmemeval`. Relative paths in the config are taken against the directory
   the command starts in.
-- A step is done when its summary lists nothing skipped for the budget or failed, and it was made
-  with the step's current command line (kept in `extbench-step.json`), so changing a model, `k` or
-  the question count runs it again. Done steps are skipped. Any other step runs, with `--resume`
-  on every answer it has written so far (`answers.earlier.jsonl`, copied and merged before each
-  attempt, so an attempt that dies at once loses nothing). A step that still leaves questions out
-  is reported as incomplete and resumes on the next run. `--rerun` clears a step's summary and
-  runs it from the start.
+- A step is done when its summary lists nothing skipped for the budget or failed, and it was
+  written by an attempt with the step's current command line. `extbench-step.json` keeps that
+  command line and, once an attempt has written one, the summary it wrote (for the dev set, which
+  run directory); no other summary is read. The LoCoMo judge also keeps a hash of its LoCoMo
+  run's command line, so changing the reader, `k` or the categories judges the new answers.
+  Done steps are skipped. A step with the same command line resumes, with `--resume` on every
+  answer it has written so far (`answers.earlier.jsonl`, copied and merged before each attempt,
+  so an attempt that dies at once loses nothing). A step whose command line changed (a model,
+  `k`, the question count, or the checkout moved, since the command holds absolute paths) starts
+  from scratch: its summary, `answers.jsonl` and `answers.earlier.jsonl` are removed first. A
+  step that still leaves questions out is reported as incomplete and resumes on the next run.
+  `--rerun` does the same clearing for every step. Old dev run directories are kept, never read.
 - A failed step is reported and the rest still run; a judge whose LoCoMo run did not finish is not
   started. The table leaves out the numbers of steps that failed in this run, so an earlier
   result is not read as a new one, and names partial steps under `incomplete`. The command exits 1
   when any step failed or is incomplete.
 - `budget` limits the estimated USD of the extbench steps together: each step gets what is left
-  after every recorded attempt (`extbench-spent.json`). An attempt that wrote no summary left no
+  after every recorded attempt (`extbench-spent.json`, kept when a step starts from scratch,
+  since that money was spent). An attempt that wrote no summary left no
   estimate, and the LoCoMo judge reports no cost, so neither is counted.
 - The table goes to `runs/<name>-summary.md` and `.json` under `root`: dev M1, M2, M3 and the
   verdict, LoCoMo F1, judged correctness and evidence recall, LongMemEval-S accuracy, abstention
