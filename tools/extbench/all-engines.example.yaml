@@ -20,9 +20,10 @@ engines:
   - {id: promote-all, arm: "engine:cortex_mem.engines.baseline:PromoteAllEngine", core: ../core/src}
   - {id: evidence, arm: "engine:cortex_mem.engines.evidence:EvidenceEngine", core: ../core/src}
   - {id: supersede, arm: "engine:cortex_mem.engines.supersede:SupersedeEngine", core: ../core/src}
-  # Engines still in core pull requests run from their own checkout (git worktree of the branch).
-  - {id: ledger, arm: "engine:cortex_mem.engines.ledger:LedgerEngine", core: ../core-ledger/src}
-  - {id: tier, arm: "engine:cortex_mem.engines.tiers:TierEngine", core: ../core-tier/src}
+  # Ledger (core #30) and Tier (core #11) are on core main. Ledger asks its LLM judge only when
+  # CORTEX_LEDGER_JUDGE_URL and CORTEX_LEDGER_JUDGE_MODEL are set (see env.example.sh).
+  - {id: ledger, arm: "engine:cortex_mem.engines.ledger:LedgerEngine", core: ../core/src}
+  - {id: tier, arm: "engine:cortex_mem.engines.tiers:TierEngine", core: ../core/src}
   - {id: mem0, arm: "oss:mem0"}
   - {id: hindsight, arm: "oss:hindsight"}
 

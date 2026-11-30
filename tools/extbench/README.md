@@ -52,12 +52,14 @@ the gold answer, without seeing which arm wrote it.
   core `main` at `0c3f85d`; that core reproduces the simple-search row exactly (checked on
   `conv-26`: the same prompts for all 152 questions).
 - Engines that group records by embedding (Supersede since core #36) need an index. Set
-  `EXTBENCH_EMBED_URL` to a local llama.cpp embedding server (loopback only, the same rule as the
-  harness's `core_embedding`), and optionally `EXTBENCH_EMBED_MODEL` and
+  `EXTBENCH_EMBED_URL` to an OpenAI-compatible embedding server (llama.cpp, Ollama), and optionally
+  `EXTBENCH_EMBED_MODEL` and
   `EXTBENCH_GROUP_THRESHOLD` (defaults from `harness.config.CoreEmbedding`). The arm then builds an
   `Index` the way the harness's `CoreBridge` does. Queries are embedded with an instruction for
   conversation questions, not the harness's software-engineering one; `summary.json` records it
-  under `embedding`. Without `EXTBENCH_EMBED_URL` engines run with no index, as before.
+  under `embedding`. Without `EXTBENCH_EMBED_URL` engines run with no index, as before. The URL must
+  be on loopback (the same rule as the harness's `core_embedding`) unless
+  `EXTBENCH_EMBED_ALLOW_REMOTE=1` allows sending the conversation text to another host.
 - Vectors are cached in `cache/embeddings.sqlite3` by model and text, so the engine arms of one
   run, and later runs, embed each record once. An embedding failure, or an event the runtime
   skipped, fails that conversation for that arm instead of scoring around it.
@@ -118,8 +120,7 @@ Outputs, under `runs/<name>/` (not committed):
 
 ## Every engine at once: `harness extbench run`
 
-One config names the engines (an arm each, and the core checkout for engines still in core pull
-requests), the models, and which of the dev set, LoCoMo and LongMemEval-S to run;
+One config names the engines (an arm each, and the core checkout each runs from), the models, and which of the dev set, LoCoMo and LongMemEval-S to run;
 [`all-engines.example.yaml`](all-engines.example.yaml) has every engine of #69 with local models.
 
 ```bash
@@ -191,6 +192,13 @@ EXTBENCH_JUDGE_BASE_URL=http://127.0.0.1:8081/v1 tools/extbench/run.sh longmemev
 - The judge's endpoint is `EXTBENCH_JUDGE_BASE_URL` / `EXTBENCH_JUDGE_API_KEY`, each falling back
   to the reader's, so the two can be different local servers. A judge from another model family
   than the reader avoids a model grading its own answers.
+- `EXTBENCH_EXTRA_BODY` (and `EXTBENCH_JUDGE_EXTRA_BODY` for the judge, falling back to it) is a JSON
+  object added to every request, for a server that needs one. A local model that thinks before it
+  answers (Qwen3, Gemma 4 on Ollama) can spend the judge's 10 to 32 tokens on thinking and return an
+  empty answer; on Ollama, `{"reasoning_effort": "none"}` turns thinking off. It may not set `model`,
+  `messages`, `temperature` or `max_tokens`. It is part of the cache key and of `summary.json`, but
+  not of a step's command line, so `harness extbench run` does not rerun a finished step when it
+  changes; use `--rerun`.
 - `--types`, `--only`, `--questions N` make a run small; `--resume`, `--budget`, `--per-record`,
   `--price` work as for LoCoMo. `--price 0,0` for local models.
 - `summary.json` reports accuracy overall, per question type (abstention questions counted in

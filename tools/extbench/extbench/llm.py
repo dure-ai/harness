@@ -134,25 +134,28 @@ class OpenAICompat(Backend):
     name = "openai-compat"
 
     def __init__(self, model: str, cache: Cache, base_url: str, api_key: str, temperature: float = 0.0,
-                 max_tokens: int | None = None, **kw) -> None:
+                 max_tokens: int | None = None, extra_body: dict | None = None, **kw) -> None:
         super().__init__(model, cache, **kw)
         self.base_url, self.api_key = base_url.rstrip("/"), api_key
         self.temperature, self.max_tokens = temperature, max_tokens
+        self.extra_body = dict(extra_body or {})
 
     def describe(self) -> dict:
         """Say what a run needs recorded about this backend."""
         return {**super().describe(), "base_url": self.base_url, "temperature": self.temperature,
-                "max_tokens": self.max_tokens}
+                "max_tokens": self.max_tokens, "extra_body": self.extra_body}
 
     def limits(self) -> list:
-        """Give the settings that change an answer; they are part of the cache key."""
-        return [self.temperature, self.max_tokens]
+        """Give the settings that change an answer; they are part of the cache key. The extra body is
+        left out when empty, so answers cached before it existed stay valid."""
+        return [self.temperature, self.max_tokens, *([self.extra_body] if self.extra_body else [])]
 
     def _call(self, prompt: str) -> dict:
         body = {"model": self.model, "temperature": self.temperature,
                 "messages": [{"role": "system", "content": self.system}, {"role": "user", "content": prompt}]}
         if self.max_tokens:
             body["max_tokens"] = self.max_tokens
+        body.update(self.extra_body)
         req = urllib.request.Request(self.base_url + "/chat/completions", json.dumps(body).encode(),
                                      {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=600) as resp:
@@ -162,12 +165,38 @@ class OpenAICompat(Backend):
                 "output": u.get("completion_tokens", 0)}
 
 
+# Request keys this module sets itself; an extra body may not replace them.
+_RESERVED = frozenset({"model", "messages", "temperature", "max_tokens"})
+
+
+def _extra_body(prefix: str) -> dict:
+    """Extra request keys from `<prefix>_EXTRA_BODY` (else `EXTBENCH_EXTRA_BODY`): a JSON object, for
+    a server that needs one, e.g. `{"reasoning_effort": "none"}` so a local model that thinks by default
+    answers within the reader's or judge's token limit."""
+    name = f"{prefix}_EXTRA_BODY"
+    raw = os.environ.get(name)
+    if raw is None:
+        name, raw = "EXTBENCH_EXTRA_BODY", os.environ.get("EXTBENCH_EXTRA_BODY")
+    if not raw:
+        return {}
+    try:
+        value = json.loads(raw)
+    except ValueError:
+        raise SystemExit(f"{name} must be a JSON object") from None
+    if not isinstance(value, dict):
+        raise SystemExit(f"{name} must be a JSON object")
+    if clash := sorted(_RESERVED & value.keys()):
+        raise SystemExit(f"{name} may not set {', '.join(clash)}")
+    return value
+
+
 def make(spec: str, root: Path, workers: int = 4, max_tokens: int | None = None, prefix: str = "EXTBENCH",
          system: str = SYSTEM) -> Backend:
     """spec: 'claude-cli:<model>' or 'openai:<model>'.
 
     An openai endpoint comes from `<prefix>_BASE_URL` / `<prefix>_API_KEY`, each falling back to the
     EXTBENCH_ one, so a judge can sit on another local server than the reader (prefix "EXTBENCH_JUDGE").
+    `<prefix>_EXTRA_BODY` (same fallback) adds keys to every request.
     """
     kind, _, model = spec.partition(":")
     cache = Cache(root / "cache")
@@ -181,5 +210,5 @@ def make(spec: str, root: Path, workers: int = 4, max_tokens: int | None = None,
             return value
 
         return OpenAICompat(model, cache, env("BASE_URL"), env("API_KEY"), workers=workers, max_tokens=max_tokens,
-                            system=system)
+                            extra_body=_extra_body(prefix), system=system)
     raise SystemExit(f"unknown backend {spec!r}")
