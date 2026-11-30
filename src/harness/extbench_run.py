@@ -14,6 +14,7 @@ step is recorded and the others still run.
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Callable, Mapping, Sequence
@@ -21,7 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from harness.config import StrictModel
 from harness.yamlio import load_yaml
@@ -29,6 +30,10 @@ from harness.yamlio import load_yaml
 ENGINE_ARM = "engine:"
 OSS_ARM = "oss:"
 StepKind = Literal["dev", "locomo", "locomo-judge", "longmemeval"]
+# Variables the runner sets on a step itself; an engine's env must not override them.
+RUNNER_ENV = frozenset({"PYTHONPATH", "EXTBENCH_ROOT", "EXTBENCH_CORE"})
+_ENV_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
+_CREDENTIAL = re.compile(r"KEY|TOKEN|SECRET|PASSWORD")
 
 
 class EngineSpec(StrictModel):
@@ -39,11 +44,32 @@ class EngineSpec(StrictModel):
         arm: The extbench arm: `engine:<module>:<Class>`, `oss:mem0`, `oss:hindsight`, `none` or `full`.
         core: A core checkout's `src` directory to import cortex-mem from (`EXTBENCH_CORE`, and
             `PYTHONPATH` for the dev run); None for the core the harness pins.
+        env: Variables set for this engine's steps only, e.g. the Ledger judge's
+            `CORTEX_LEDGER_JUDGE_*`, so one comparison can hold an engine with and without them.
+            Credentials are refused: this file is shared, the shell is not.
     """
 
     id: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]*$")
     arm: str = Field(pattern=r"^(engine:[\w.]+:\w+|oss:(mem0|hindsight)|none|full)$")
     core: Path | None = None
+    env: dict[str, str] = Field(default_factory=dict)
+
+    @field_validator("env")
+    @classmethod
+    def _env_names(cls, env: dict[str, str]) -> dict[str, str]:
+        for name in sorted(env):
+            if not _ENV_NAME.match(name):
+                raise ValueError(f"env name {name!r} must be upper case letters, digits and underscores")
+            if name in RUNNER_ENV:
+                raise ValueError(f"env must not set {name}: the runner sets it")
+            if _CREDENTIAL.search(name):
+                raise ValueError(f"{name} looks like a credential; set it in the shell, not in the config")
+        return env
+
+    @property
+    def runs_as(self) -> tuple[str, str | None, tuple[tuple[str, str], ...]]:
+        """What makes two entries different engines: the arm, the core and the env."""
+        return self.arm, None if self.core is None else str(self.core), tuple(sorted(self.env.items()))
 
     @property
     def dev_engine(self) -> str | None:
@@ -112,6 +138,10 @@ class ExtbenchRunConfig(StrictModel):
         ids = [e.id for e in self.engines]
         if len(ids) != len(set(ids)):
             raise ValueError(f"engine ids must be unique: {sorted(ids)}")
+        seen: dict[tuple[str, str | None, tuple[tuple[str, str], ...]], str] = {}
+        for engine in self.engines:
+            if (twin := seen.setdefault(engine.runs_as, engine.id)) != engine.id:
+                raise ValueError(f"engines {twin} and {engine.id} run the same engine: same arm, core and env")
         return self
 
 
@@ -140,6 +170,8 @@ class Step:
         after: The key of a step that must be done first.
         reads: The command line of the step whose outputs this one reads; a change there makes
             this step's outputs stale although its own command line is the same.
+        engine_env: The engines' own `env`, sorted; a change makes the outputs stale like a
+            changed command line. Only its hash is written down.
     """
 
     key: str
@@ -151,13 +183,21 @@ class Step:
     budgeted: bool = False
     after: str | None = None
     reads: tuple[str, ...] = ()
+    engine_env: tuple[tuple[str, str], ...] = ()
 
     @property
     def reads_digest(self) -> str | None:
         """A short hash of `reads`, or None when the step reads no other step."""
-        if not self.reads:
-            return None
-        return hashlib.sha256(json.dumps(list(self.reads)).encode()).hexdigest()[:16]
+        return _digest(list(self.reads)) if self.reads else None
+
+    @property
+    def env_digest(self) -> str | None:
+        """A short hash of `engine_env`, or None when the engines set none (as before envs existed)."""
+        return _digest([list(item) for item in self.engine_env]) if self.engine_env else None
+
+
+def _digest(value: object) -> str:
+    return hashlib.sha256(json.dumps(value).encode()).hexdigest()[:16]
 
 
 def _run_dir(cfg: ExtbenchRunConfig, kind: str, suffix: str) -> tuple[str, Path]:
@@ -166,7 +206,7 @@ def _run_dir(cfg: ExtbenchRunConfig, kind: str, suffix: str) -> tuple[str, Path]
 
 
 def _engine_env(cfg: ExtbenchRunConfig, engine: EngineSpec) -> dict[str, str]:
-    env = {"EXTBENCH_ROOT": str(cfg.root)}
+    env = {**engine.env, "EXTBENCH_ROOT": str(cfg.root)}
     if engine.core is not None:
         env["EXTBENCH_CORE"] = str(engine.core)
     return env
@@ -175,12 +215,13 @@ def _engine_env(cfg: ExtbenchRunConfig, engine: EngineSpec) -> dict[str, str]:
 def _dev_steps(cfg: ExtbenchRunConfig, harness: Path) -> list[Step]:
     if cfg.dev is None:
         return []
-    groups: dict[Path | None, list[EngineSpec]] = {}
+    # One `harness run` per core and env: a process imports one core and has one environment.
+    groups: dict[tuple[Path | None, tuple[tuple[str, str], ...]], list[EngineSpec]] = {}
     for engine in cfg.engines:
         if engine.dev_engine is not None:
-            groups.setdefault(engine.core, []).append(engine)
+            groups.setdefault((engine.core, tuple(sorted(engine.env.items()))), []).append(engine)
     steps: list[Step] = []
-    for n, (core, engines) in enumerate(groups.items()):
+    for n, ((core, engine_env), engines) in enumerate(groups.items()):
         _, out = _run_dir(cfg, "dev", str(n + 1))
         argv = [str(harness), "run", "--config", str(cfg.dev.config), "--out", str(out)]
         for scenarios in cfg.dev.scenarios:
@@ -191,9 +232,11 @@ def _dev_steps(cfg: ExtbenchRunConfig, harness: Path) -> list[Step]:
             argv += ["--blind-seed", str(cfg.dev.blind_seed)]
         # Ahead of any PYTHONPATH already set, so this core is the one imported.
         inherited = os.environ.get("PYTHONPATH")
-        env = {} if core is None else {"PYTHONPATH": os.pathsep.join(p for p in (str(core), inherited) if p)}
+        env = dict(engine_env)
+        if core is not None:
+            env["PYTHONPATH"] = os.pathsep.join(p for p in (str(core), inherited) if p)
         ids = tuple(e.id for e in engines)
-        steps.append(Step(f"dev/{'+'.join(ids)}", "dev", tuple(argv), env, out, ids))
+        steps.append(Step(f"dev/{'+'.join(ids)}", "dev", tuple(argv), env, out, ids, engine_env=engine_env))
     return steps
 
 
@@ -210,12 +253,14 @@ def _locomo_steps(cfg: ExtbenchRunConfig, run_sh: Path, engine: EngineSpec) -> l
     if spec.per_category:
         argv += ["--per-category", str(spec.per_category)]
     env = _engine_env(cfg, engine)
-    run = Step(f"locomo/{engine.id}", "locomo", tuple(argv), env, out, (engine.id,), budgeted=True)
+    engine_env = tuple(sorted(engine.env.items()))
+    run = Step(f"locomo/{engine.id}", "locomo", tuple(argv), env, out, (engine.id,), budgeted=True,
+               engine_env=engine_env)
     judged_name, judged_out = _run_dir(cfg, "locomo", f"{engine.id}-judged")
     judge_argv = (str(run_sh), "judge", "--model", cfg.judge, "--name", judged_name,
                   "--answers", str(out / "answers.jsonl"))
     judge = Step(f"locomo-judge/{engine.id}", "locomo-judge", judge_argv, env, judged_out, (engine.id,),
-                 after=run.key, reads=run.argv)
+                 after=run.key, reads=run.argv, engine_env=engine_env)
     return [run, judge]
 
 
@@ -233,7 +278,7 @@ def _longmemeval_steps(cfg: ExtbenchRunConfig, run_sh: Path, engine: EngineSpec)
     if spec.types:
         argv += ["--types", spec.types]
     return [Step(f"longmemeval/{engine.id}", "longmemeval", tuple(argv), _engine_env(cfg, engine), out,
-                 (engine.id,), budgeted=True)]
+                 (engine.id,), budgeted=True, engine_env=tuple(sorted(engine.env.items())))]
 
 
 def absolute_paths(cfg: ExtbenchRunConfig, base: Path) -> ExtbenchRunConfig:
@@ -301,17 +346,19 @@ class _StepRecord(LaxModel):
     Attributes:
         argv: The command line of the attempts whose outputs are in the step's directory.
         reads: `Step.reads_digest` when they were made.
+        env: `Step.env_digest` when they were made.
         summary: The summary an attempt with this command line wrote, relative to the step's
             directory; None until one has.
     """
 
     argv: list[str]
     reads: str | None = None
+    env: str | None = None
     summary: str | None = None
 
     def matches(self, step: Step) -> bool:
         """Whether outputs made under this record are outputs of `step` as it is now."""
-        return self.argv == list(step.argv) and self.reads == step.reads_digest
+        return self.argv == list(step.argv) and self.reads == step.reads_digest and self.env == step.env_digest
 
 
 class _Progress(LaxModel):
@@ -336,7 +383,7 @@ def summary_candidates(step: Step) -> list[Path]:
 
 def write_record(step: Step, summary: Path | None) -> None:
     """Record that the step's outputs are made with its current command line, and which summary is its own."""
-    record = _StepRecord(argv=list(step.argv), reads=step.reads_digest,
+    record = _StepRecord(argv=list(step.argv), reads=step.reads_digest, env=step.env_digest,
                          summary=None if summary is None else summary.relative_to(step.out).as_posix())
     step.out.mkdir(parents=True, exist_ok=True)
     _ = (step.out / STEP_FILE).write_text(record.model_dump_json() + "\n", encoding="utf-8")

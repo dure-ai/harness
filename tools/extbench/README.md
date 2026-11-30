@@ -131,7 +131,13 @@ uv run harness extbench run --config my-run.yaml
 - Embeddings are set in two places, because the dev set goes through `harness run`: `EXTBENCH_EMBED_URL`
   for LoCoMo and LongMemEval-S, and a `core_embedding` block in the eval config that `dev.config`
   names. Without the block the core engines run without an index on the dev set only.
-- Steps: the dev set once per core checkout through `harness run` (the same `blind_seed` for each;
+- An engine's `env` sets variables for that engine's steps only, so the same arm can run twice
+  under two ids, e.g. Ledger on its rules and Ledger with `CORTEX_LEDGER_JUDGE_*`; each gets its
+  own run directories and row. Two entries with the same arm, core and env are refused, as are
+  names the runner sets (`PYTHONPATH`, `EXTBENCH_ROOT`, `EXTBENCH_CORE`) and names that look like
+  credentials (`KEY`, `TOKEN`, `SECRET`, `PASSWORD`): keys stay in the shell. A variable set in
+  the shell reaches every engine, so leave out of the shell what only one engine should have.
+- Steps: the dev set once per core checkout and engine env through `harness run` (the same `blind_seed` for each;
   `none` and `full` have no dev run), and per engine `run.sh locomo` then `run.sh judge` on its
   answers, and `run.sh longmemeval`. Relative paths in the config are taken against the directory
   the command starts in.
@@ -140,6 +146,7 @@ uv run harness extbench run --config my-run.yaml
   command line and, once an attempt has written one, the summary it wrote (for the dev set, which
   run directory); no other summary is read. The LoCoMo judge also keeps a hash of its LoCoMo
   run's command line, so changing the reader, `k` or the categories judges the new answers.
+  A changed engine `env` counts like a changed command line; only a hash of it is written down.
   Done steps are skipped. A step with the same command line resumes, with `--resume` on every
   answer it has written so far (`answers.earlier.jsonl`, copied and merged before each attempt,
   so an attempt that dies at once loses nothing). A step whose command line changed (a model,

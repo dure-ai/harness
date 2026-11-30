@@ -21,8 +21,16 @@ engines:
   - {id: evidence, arm: "engine:cortex_mem.engines.evidence:EvidenceEngine", core: ../core/src}
   - {id: supersede, arm: "engine:cortex_mem.engines.supersede:SupersedeEngine", core: ../core/src}
   # Ledger (core #30) and Tier (core #11) are on core main. Ledger asks its LLM judge only when
-  # CORTEX_LEDGER_JUDGE_URL and CORTEX_LEDGER_JUDGE_MODEL are set (see env.example.sh).
+  # CORTEX_LEDGER_JUDGE_URL and CORTEX_LEDGER_JUDGE_MODEL are set; `env` sets them for one entry,
+  # so the rules-only Ledger and the judged one run side by side. Keep them out of the shell.
   - {id: ledger, arm: "engine:cortex_mem.engines.ledger:LedgerEngine", core: ../core/src}
+  - id: ledger-judge
+    arm: "engine:cortex_mem.engines.ledger:LedgerEngine"
+    core: ../core/src
+    env:
+      CORTEX_LEDGER_JUDGE_URL: http://127.0.0.1:8081/v1
+      CORTEX_LEDGER_JUDGE_MODEL: qwen
+      CORTEX_LEDGER_JUDGE_EXTRA_BODY: '{"reasoning_effort": "none"}'   # thinking models only
   - {id: tier, arm: "engine:cortex_mem.engines.tiers:TierEngine", core: ../core/src}
   - {id: mem0, arm: "oss:mem0"}
   - {id: hindsight, arm: "oss:hindsight"}

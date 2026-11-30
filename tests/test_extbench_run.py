@@ -300,9 +300,11 @@ def test_the_example_config_is_valid() -> None:
     # Act
     cfg = xr.load_run_config(Path(__file__).parents[1] / "tools" / "extbench" / "all-engines.example.yaml")
 
-    # Assert
-    assert len(cfg.engines) == 10
+    # Assert: the ten engines of #69, Ledger also with its judge
+    assert len(cfg.engines) == 11
     assert cfg.price == "0,0"
+    judged = next(e for e in cfg.engines if e.id == "ledger-judge")
+    assert set(judged.env) >= {"CORTEX_LEDGER_JUDGE_URL", "CORTEX_LEDGER_JUDGE_MODEL"}
 
 
 def test_a_step_that_left_questions_out_is_incomplete_and_resumes_next_time(tmp_path: Path) -> None:
@@ -573,3 +575,77 @@ def test_rerun_clears_the_earlier_answers_and_does_not_resume(tmp_path: Path) ->
     [(argv, earlier_left)] = seen
     assert "--resume" not in argv
     assert not earlier_left
+
+
+JUDGE_ENV = {"CORTEX_LEDGER_JUDGE_URL": "http://127.0.0.1:8081/v1", "CORTEX_LEDGER_JUDGE_MODEL": "qwen"}
+
+
+def two_ledgers(tmp_path: Path, judge_env: Mapping[str, str] = JUDGE_ENV, **over: object) -> xr.ExtbenchRunConfig:
+    engines = [
+        {"id": "ledger", "arm": LEDGER, "core": "/w/core/src"},
+        {"id": "ledger-judge", "arm": LEDGER, "core": "/w/core/src", "env": dict(judge_env)},
+    ]
+    return config(tmp_path, engines=engines, **over)
+
+
+def test_an_engine_env_reaches_only_its_own_steps(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Arrange
+    monkeypatch.delenv("PYTHONPATH", raising=False)
+
+    # Act
+    steps = by_key(xr.plan(two_ledgers(tmp_path), RUN_SH, HARNESS))
+
+    # Assert: one core, but the judged Ledger gets a dev run of its own
+    assert steps["dev/ledger"].env == {"PYTHONPATH": "/w/core/src"}
+    assert steps["dev/ledger-judge"].env == {**JUDGE_ENV, "PYTHONPATH": "/w/core/src"}
+    assert steps["dev/ledger"].out != steps["dev/ledger-judge"].out
+    for kind in ("locomo", "locomo-judge", "longmemeval"):
+        assert not JUDGE_ENV.keys() & steps[f"{kind}/ledger"].env.keys()
+        assert steps[f"{kind}/ledger-judge"].env.items() >= JUDGE_ENV.items()
+
+
+@pytest.mark.parametrize("name", ["CORTEX_LEDGER_JUDGE_API_KEY", "GH_TOKEN", "DB_PASSWORD", "MY_SECRET"])
+def test_config_rejects_a_credential_in_an_engine_env(tmp_path: Path, name: str) -> None:
+    # Act / Assert: keys stay in the shell, never in a config file
+    with pytest.raises(ValidationError, match="set it in the shell"):
+        _ = two_ledgers(tmp_path, judge_env={name: "x"})
+
+
+@pytest.mark.parametrize("name", ["PYTHONPATH", "EXTBENCH_ROOT", "EXTBENCH_CORE", "lower_case", "1ST"])
+def test_config_rejects_an_engine_env_name_the_runner_sets_or_that_is_malformed(tmp_path: Path, name: str) -> None:
+    # Act / Assert
+    with pytest.raises(ValidationError):
+        _ = two_ledgers(tmp_path, judge_env={name: "x"})
+
+
+def test_config_rejects_two_engines_that_would_run_the_same(tmp_path: Path) -> None:
+    # Act / Assert: a second Ledger without its env is the first one under another name
+    with pytest.raises(ValidationError, match="run the same engine"):
+        _ = two_ledgers(tmp_path, judge_env={})
+
+
+def test_a_step_runs_again_when_its_engine_env_changes(tmp_path: Path) -> None:
+    # Arrange
+    old = by_key(xr.plan(two_ledgers(tmp_path), RUN_SH, HARNESS))
+    for key in ("dev/ledger-judge", "locomo/ledger-judge", "locomo-judge/ledger-judge", "longmemeval/ledger-judge"):
+        finish(old[key])
+    other_model = {**JUDGE_ENV, "CORTEX_LEDGER_JUDGE_MODEL": "other"}
+
+    # Act
+    new = by_key(xr.plan(two_ledgers(tmp_path, judge_env=other_model), RUN_SH, HARNESS))
+
+    # Assert
+    assert xr.state(old["locomo/ledger-judge"]) == "done"
+    for key in ("dev/ledger-judge", "locomo/ledger-judge", "locomo-judge/ledger-judge", "longmemeval/ledger-judge"):
+        assert new[key].argv == old[key].argv
+        assert xr.state(new[key]) == "todo"
+
+
+def test_a_step_record_written_before_engine_envs_existed_still_counts(tmp_path: Path) -> None:
+    # Arrange: a finished step whose record has no env field
+    step = one_step(tmp_path)
+    write_json(step.out / "summary.json", {})
+    write_json(step.out / xr.STEP_FILE, {"argv": list(step.argv), "summary": "summary.json"})
+
+    # Act / Assert
+    assert xr.state(step) == "done"

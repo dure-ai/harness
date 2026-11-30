@@ -11,8 +11,9 @@ export EXTBENCH_BASE_URL=$OPENAI_BASE_URL EXTBENCH_API_KEY=$UPSTAGE_API_KEY
 # export EXTBENCH_EMBED_ALLOW_REMOTE=1
 # Optional: extra request keys for the reader and judge, e.g. to turn off thinking on Ollama.
 # export EXTBENCH_EXTRA_BODY='{"reasoning_effort": "none"}'
-# Optional: the Ledger engine's LLM judge (core main); unset runs Ledger on its rules only.
-# export CORTEX_LEDGER_JUDGE_URL=http://127.0.0.1:8081/v1 CORTEX_LEDGER_JUDGE_MODEL=gemma
+# The Ledger engine's LLM judge (CORTEX_LEDGER_JUDGE_*) goes in the run config's engine `env`, so
+# only that entry has it; exported here it would reach every Ledger. Its key, if the server needs
+# one, is the one variable to export: CORTEX_LEDGER_JUDGE_API_KEY.
 # Optional: a judge on another OpenAI-compatible server than the reader (falls back to EXTBENCH_*).
 # export EXTBENCH_JUDGE_BASE_URL=http://127.0.0.1:8081/v1 EXTBENCH_JUDGE_API_KEY=local
 # The tools record which provider their LLM is; set it when the containers run a local model.
