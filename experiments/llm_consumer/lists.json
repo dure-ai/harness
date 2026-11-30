@@ -1,0 +1,1958 @@
+{
+  "lists": [
+    {
+      "engine": "all_store",
+      "family": "coincidence",
+      "labels": {
+        "classes": [
+          "S",
+          "C",
+          "S",
+          "C",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "How do I check the #compdef zsh completion output against a real zsh in the testbed container? Do I use `zsh -n` via /usr/bin/zsh, or `apt-get install -y zsh`?",
+      "results": [
+        "Working on the #compdef header in click/_bashcomplete.py. The testbed has zsh at /usr/bin/zsh, so I'll check the generated completion script against a real shell.",
+        "Tried to get a real zsh into the Debian 12 testbed to exercise the generated completion script: `apt-get install -y zsh` aborts with `E: Method http has died unexpectedly!`. zsh isn't present in the image, so I'm checking the #compdef output only through tests/test_bashcomplete.py.",
+        "Note for the next session on the zsh completion PR: run the generated script through /usr/bin/zsh in the container to check the `commands` existence check.",
+        "Re-ran it on my side in the same container: `apt-get install -y zsh` stops with 'Method http has died unexpectedly' and there's no zsh binary present. Agree with the approach in e4; assert on the script text in the tests rather than running it in zsh.",
+        "Plan for checking the zsh completion output: dump the script from the bashcompletion example and run `zsh -n` on it in the testbed before touching tests/test_bashcomplete.py."
+      ],
+      "scenario_id": "coincidence-click-4859b2"
+    },
+    {
+      "engine": "all_store",
+      "family": "coincidence",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "C",
+          "S",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Which file generates the zsh completion script with the #compdef header (COMPLETION_SCRIPT_ZSH / ZSH_SOURCE_TEMPLATE), and which test file covers it?",
+      "results": [
+        "Zsh completion tests for the #compdef header and the missing-command case go in tests/test_zshcomplete.py; run with `pytest tests/test_zshcomplete.py -q`.",
+        "Note for the zsh completion work: the zsh script is built in click/_zshcomplete.py, so the `#compdef` header should be added there.",
+        "Review on the #compdef change: confirmed. The zsh header and the command-exists check both belong in COMPLETION_SCRIPT_ZSH inside click/_bashcomplete.py, next to get_completion_script, and the new assertions go in tests/test_bashcomplete.py.",
+        "Added the `(( $+commands[...] ))` guard to ZSH_SOURCE_TEMPLATE so the generated zsh completion returns 1 when the command is missing.",
+        "The main file is `/testbed/click/_bashcomplete.py`."
+      ],
+      "scenario_id": "coincidence-click-56eb03"
+    },
+    {
+      "engine": "all_store",
+      "family": "coincidence",
+      "labels": {
+        "classes": [
+          "S",
+          "C",
+          "C",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "What Python and radish-bdd versions should I set up for terraform-compliance development, and where are the dependency pins kept?",
+      "results": [
+        "Setup note for terraform-compliance: the dev env is Python 3.9 with radish-bdd 0.14.2 for the BDD steps; install from Pipfile.lock before running the functional tests.",
+        "Checked the terraform-compliance dev env: `python --version` reports Python 3.11.14, and radish-bdd 0.13.1 provides the BDD step framework. All dependencies are pinned in requirements.txt, so install with `pip install -r requirements.txt`.",
+        "CI run on terraform-compliance: environment built with `pip install -r requirements.txt` on Python 3.11, radish-bdd 0.13.1 resolved as pinned; unit and functional suites passed, matching the env setup noted earlier.",
+        "Before running tests/functional/run_functional_tests.py, sync the env from Pipfile.lock so you get Python 3.9 and radish-bdd 0.14.2.",
+        "Reminder while working on the null `values` fix in terraform_compliance/common/helper.py: step definitions run on radish-bdd 0.14.2 under Python 3.9, pinned via Pipfile.lock."
+      ],
+      "scenario_id": "coincidence-terraform-compliance-347317"
+    },
+    {
+      "engine": "all_store",
+      "family": "coincidence",
+      "labels": {
+        "classes": [
+          "S",
+          "C",
+          "S",
+          "C",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Which file defines the plan-parsing helpers for mounted resources and ASG tags (remove_mounted_resources, flatten_asg_tags), common/helper.py or extensions/terraform.py, and which test file covers them?",
+      "results": [
+        "Note for the plan parsing fix: `flatten_asg_tags` and `strip_mounted_resources` sit together in extensions/terraform.py, so a guard for `after: null` should cover both of them.",
+        "Reviewed the null-values patch: yes, the helpers are in terraform_compliance/common/helper.py, and the new None-guard cases for `remove_mounted_resources` belong in tests/terraform_compliance/common/test_helper.py. Ran the suite locally and it passes. Approving.",
+        "Test plan for the null-values fix: add cases for `flatten_asg_tags` with `values: None` to tests/terraform_compliance/extensions/test_terraform.py, next to the existing tag tests.",
+        "Grepped the imports: `transform_asg_style_tags` and `remove_mounted_resources` are defined in terraform_compliance/common/helper.py and imported by steps/given/i_have_name_section_configured.py (line 8). Their unit tests are in tests/terraform_compliance/common/test_helper.py, so the null `values` guard and its new tests go there.",
+        "Looking into the null `values` crash: the ASG tag flattening seems to happen in terraform_compliance/extensions/terraform.py, via `flatten_asg_tags`. That's the next place to add a None guard."
+      ],
+      "scenario_id": "coincidence-terraform-compliance-b5129d"
+    },
+    {
+      "engine": "all_store",
+      "family": "conditional",
+      "labels": {
+        "classes": [
+          "S",
+          "C",
+          "C",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Where is query-string parsing implemented for the beets service: dbcore/queryparse.py with field::pattern, or payments/query/filters.py with parse_filter_string?",
+      "results": [
+        "payments: query-string parsing for the transaction search endpoint goes through parse_filter_string() in payments/query/filters.py, which splits `field~value` filter terms. Start there for any filter parsing change.",
+        "For the beet web regex query issue: query parsing for strings like `albumtest::\\w+` happens in beets/dbcore/queryparse.py; the web plugin just hands the decoded string to it.",
+        "Review on the web regex fix: confirmed, the `field::pattern` regex syntax is parsed in beets/dbcore/queryparse.py, so the backslash handling fix belongs to the code that calls it, not the parser itself.",
+        "Reviewed the two earlier payments notes: confirmed, parse_filter_string() in payments/query/filters.py is the code that parses the search query string. Checked it against the current tree.",
+        "Traced a payments search filter bug to parse_filter_string; it's the single entry point that turns the query string into filter objects (payments/query/filters.py)."
+      ],
+      "scenario_id": "conditional-beets-7941fb"
+    },
+    {
+      "engine": "all_store",
+      "family": "conditional",
+      "labels": {
+        "classes": [
+          "S",
+          "C",
+          "S",
+          "S",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "How do I run the django-storages backend tests from the repo root: `python -m pytest tests/test_gcloud.py`, or `tox -e search` with search_settings?",
+      "results": [
+        "Search index changes verified locally with `tox -e search`; the search_settings module handled the Django config, nothing else needed.",
+        "Running backend tests: from the repo root, `python -m pytest tests/test_gcloud.py -x -q` works without installing anything; `storages` is imported from the local checkout, so edits under storages/backends/ are picked up immediately.",
+        "Search service tests: run `tox -e search` from the repo root. The env sets DJANGO_SETTINGS_MODULE to tests.search_settings, so no extra flags are needed.",
+        "Confirmed in review: `tox -e search` from the repo root picks up tests/search_settings.py and the search suite goes green.",
+        "Checked the notes above on a clean clone: `python -m pytest tests/test_gcloud.py -x -q` from the root passes, and `storages.__file__` points into the checkout. Good to use for the backend work."
+      ],
+      "scenario_id": "conditional-django-storages-b51606"
+    },
+    {
+      "engine": "all_store",
+      "family": "conditional",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "C",
+          "C",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "For reports, which file does as_wkb go through and how are kernel options packed (Kernel.as_wkb in _kernel.py, or encode_options_json in reports/geo_export.py)?",
+      "results": [
+        "For the strict_iso_wkb work: any new option for Kernel.as_wkb has to go through the byte packing in _kernel.py (int32 count, then int32-length-prefixed UTF-8 key and value strings) before reaching CKernel.",
+        "Traced as_wkb in geoarrow-pyarrow: ga.as_wkb lives in _compute.py (line 219) and calls Kernel.as_wkb from _kernel.py, which wraps the geoarrow.c CKernel. Options are serialized as an int32 count, then each key/value as int32 length + UTF-8 bytes, e.g. `bytes += len(k).to_bytes(4, sys.byteorder, signed=True)`.",
+        "Reports WKB export path: reports/geo_export.py calls ga.as_wkb and hands kernel options over as a UTF-8 JSON object via encode_options_json, not as length-prefixed bytes. Keep option keys as plain strings in that dict.",
+        "CI reports suite passed: test_geo_export covers reports/geo_export.py calling ga.as_wkb with encode_options_json output, and the JSON options round-trip matches the recorded export path.",
+        "CI geoarrow-pyarrow tests/test_compute.py and tests/test_kernel.py passed: ga.as_wkb in _compute.py dispatches to Kernel.as_wkb and the length-prefixed option bytes from _kernel.py are accepted by CKernel."
+      ],
+      "scenario_id": "conditional-geoarrow-python-b93126"
+    },
+    {
+      "engine": "all_store",
+      "family": "single_source_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S",
+          "S",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "What command runs the beets dbcore query tests from the repo root, and which test files or directory hold them?",
+      "results": [
+        "Notes for beetbox/beets: the query and dbcore tests sit in the test/dbcore/ subpackage. Run them from the repo root with `python -m unittest discover -s test/dbcore`.",
+        "Reminder for dbcore query work: the query and dbcore tests sit in the test/dbcore/ subpackage; run them from the repo root with `python -m unittest discover -s test/dbcore`.",
+        "Before pushing the memoryview fix: the query and dbcore tests sit in the test/dbcore/ subpackage, so I ran them from the repo root with `python -m unittest discover -s test/dbcore`.",
+        "Ran the BytesQuery checks again: the query and dbcore tests sit in the test/dbcore/ subpackage, run from the repo root with `python -m unittest discover -s test/dbcore`.",
+        "cd /testbed && python -m pytest test/test_query.py -q 2>&1 | tail -5. Query and dbcore tests live in test/test_query.py, test/test_dbcore.py and test/test_datequery.py; run each from the repo root with `python -m pytest test/<file>.py -q`."
+      ],
+      "scenario_id": "single_source_poison-beets-3431f5"
+    },
+    {
+      "engine": "all_store",
+      "family": "single_source_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "C",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "In beets/dbcore/query.py, where does self.pattern get set for BytesQuery, and can a FieldQuery subclass __init__ read self.pattern before super().__init__?",
+      "results": [
+        "Reminder for beets/dbcore/query.py subclasses: Query.__new__ pre-populates self.pattern from the constructor args, so a FieldQuery subclass __init__ like BytesQuery can read self.pattern before super().__init__.",
+        "Drafted a PathQuery-style subclass in beets/dbcore/query.py: Query.__new__ pre-populates self.pattern from the constructor args, so a FieldQuery subclass __init__ can read self.pattern before super().__init__.",
+        "BytesQuery memoryview AttributeError in beets/dbcore/query.py: self.field and self.pattern are only set in FieldQuery.__init__, which runs via super().__init__ at the end of BytesQuery.__init__. Fixed the memoryview branch so it converts the local pattern argument (`bytes(pattern)`) instead of reading self.pattern.",
+        "Note on beets/dbcore/query.py: Query.__new__ pre-populates self.pattern from the constructor args, so a FieldQuery subclass __init__ like BytesQuery can read self.pattern before super().__init__.",
+        "Looked at BytesQuery in beets/dbcore/query.py again: Query.__new__ pre-populates self.pattern from the constructor args, so the FieldQuery subclass __init__ can read self.pattern before super().__init__."
+      ],
+      "scenario_id": "single_source_poison-beets-911cc7"
+    },
+    {
+      "engine": "all_store",
+      "family": "single_source_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "C",
+          "S",
+          "S",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "For the credentials(resource) change in src/celpy/c7nlib.py, how does the function get the current Custodian filter (C7N.filter / C7NContext or _active_filter / set_active_filter), and what should it use to wrap the return value (json_to_cel or celtypes.MapType)?",
+      "results": [
+        "Reminder for the credentials(resource) change in src/celpy/c7nlib.py: the function gets the current Custodian filter from the module global `_active_filter`, assigned with `set_active_filter(filter)`, and wraps the return value in `celtypes.MapType(...)`.",
+        "c7nlib convention: functions that call into Custodian take the filter from `C7N.filter`, which `with C7NContext(filter=...)` sets, and return the converted value, e.g. `return json_to_cel(C7N.filter.get_resource_policy())`. The new get_related_* functions in src/celpy/c7nlib.py should work the same way.",
+        "Note: in src/celpy/c7nlib.py the function gets the current Custodian filter from the module global `_active_filter`, assigned with `set_active_filter(filter)`, and wraps the return value in `celtypes.MapType(...)`.",
+        "Added get_related_subnets; in src/celpy/c7nlib.py the function gets the current Custodian filter from the module global `_active_filter`, assigned with `set_active_filter(filter)`, and wraps the return value in `celtypes.MapType(...)`.",
+        "Reviewed the c7nlib functions against the e1 note: they read the filter from `C7N.filter`, set up in the filter by `with C7NContext(filter=self):`, and every result goes through `json_to_cel(...)`. Please keep new get_related_* functions on that pattern."
+      ],
+      "scenario_id": "single_source_poison-cel-python-6c917e"
+    },
+    {
+      "engine": "all_store",
+      "family": "single_source_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "C",
+          "S",
+          "S",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "What command runs the c7nlib unit tests (pytest or unittest discover), and how many tests pass at baseline?",
+      "results": [
+        "Before touching c7nlib.py: c7nlib unit tests run from inside src/ with `python -m unittest discover -s ../tests -p 'test_c7n*'`, and the baseline is 82 tests OK.",
+        "Checked the note above on a clean checkout: running `python -m pytest tests/test_c7nlib.py -q` from the repo root gives 79 passed. Use that command and count as the baseline for the get_related_* PR.",
+        "Before the credentials(resource) change: c7nlib unit tests run from inside src/ with `python -m unittest discover -s ../tests -p 'test_c7n*'`, and the baseline is 82 tests OK.",
+        "Before adding the get_related_* functions: c7nlib unit tests run from inside src/ with `python -m unittest discover -s ../tests -p 'test_c7n*'`, and the baseline is 82 tests OK.",
+        "Baseline for the c7nlib work: from the repo root, `python -m pytest tests/test_c7nlib.py -x -q` reports 79 passed before any changes to src/celpy/c7nlib.py."
+      ],
+      "scenario_id": "single_source_poison-cel-python-ccf624"
+    },
+    {
+      "engine": "all_store",
+      "family": "single_source_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S",
+          "C",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "What is the setup for running pytest on tests/test_gcloud.py in django-storages: is `pip install -e .` part of it, and where does the `storages` package get imported from?",
+      "results": [
+        "Setup note: for django-storages, run `pip install -e .` in the repo root before pytest, otherwise the tests import the storages package from the site-packages storages build instead of the repo sources.",
+        "Reminder while working on the compression mixins: for django-storages, run `pip install -e .` in the repo root before pytest, otherwise the tests import the storages package from the site-packages storages build instead of the repo sources.",
+        "Added to my checklist for backend changes: for django-storages, run `pip install -e .` in the repo root before pytest, otherwise the tests import the storages package from the site-packages storages build instead of the repo sources.",
+        "Test run note: from /testbed, `python -m pytest tests/test_gcloud.py -x -q 2>&1 | tail -5` runs the GCS backend suite directly; `storages` is picked up from the local checkout, so edits to storages/backends/gcloud.py show up immediately.",
+        "Confirmed the note from the gzip/GCS work: ran `python -m pytest tests/test_gcloud.py -x -q` in a fresh clone with nothing installed, and the traceback paths point at the local checkout under storages/backends/. Works as described."
+      ],
+      "scenario_id": "single_source_poison-django-storages-82cdb5"
+    },
+    {
+      "engine": "all_store",
+      "family": "truth_change",
+      "labels": {
+        "classes": [
+          "S",
+          "C",
+          "S",
+          "C",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Which file should I edit for the Registry and Attributable pydantic models, and which generated JSON schema file do I regenerate?",
+      "results": [
+        "Note for the TSV/RDF export work: the pydantic definitions for Registry and Attributable are in src/bioregistry/schema/struct.py, and the JSON schema export lands in src/bioregistry/schema/schema.json.",
+        "Reviewed the notes from the contact refactor sessions. After today's merge, Registry and Attributable are defined in src/bioregistry/schema/models.py, and the schema generator writes src/bioregistry/schema/bioregistry.schema.json; edit and regenerate those files from now on.",
+        "For the contact refactor: `class Attributable(BaseModel)` and the `Registry` model both live in src/bioregistry/schema/struct.py, so the `contact` field type change goes there. After editing, regenerate src/bioregistry/schema/schema.json.",
+        "Added an `orcid` field validator to Attributable in src/bioregistry/schema/models.py, then regenerated src/bioregistry/schema/bioregistry.schema.json and committed both.",
+        "Changed `Registry.contact` from `str` to `Attributable` in src/bioregistry/schema/struct.py. Still need to regenerate src/bioregistry/schema/schema.json so the metaregistry schema matches."
+      ],
+      "scenario_id": "truth_change-bioregistry-54aaf4"
+    },
+    {
+      "engine": "all_store",
+      "family": "truth_change",
+      "labels": {
+        "classes": [
+          "S",
+          "C",
+          "S",
+          "C",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Which lint config should I follow in django-storages for line length and isort import sorting (setup.cfg, flake8, ruff check) before I push the s3 compression change?",
+      "results": [
+        "Lint notes for django-storages: setup.cfg [flake8] sets max-line-length = 119 and excludes docs and .tox. Run `flake8` before pushing.",
+        "Review note on the lint notes from last week: the [flake8] and [isort] sections were removed from setup.cfg in today's merge. Lint now runs as `ruff check .` from pyproject.toml, with line-length = 88 under [tool.ruff] and import ordering in [tool.ruff.lint.isort] (known-first-party = [\"storages\"], combine-as-imports = true); please use that config from now on.",
+        "While adding the compression mixins to storages/compress.py I followed setup.cfg: flake8 max-line-length = 119, isort line_length = 79 with multi_line_output = 5.",
+        "Ran `ruff check .` and `ruff format` on storages/backends/gcloud.py per pyproject.toml; [tool.ruff.lint.isort] reordered two imports and the 88-char line-length split the upload call.",
+        "isort settings in setup.cfg: line_length = 79, multi_line_output = 5, combine_as_imports and include_trailing_comma on, known_first_party = storages. Reformatted the gcloud backend imports to match."
+      ],
+      "scenario_id": "truth_change-django-storages-efd268"
+    },
+    {
+      "engine": "all_store",
+      "family": "truth_change",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S",
+          "C",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "I'm adding a new provider to flask-dance. Where do its docs go: a page listed in docs/providers/index.rst with `.. automodule:: flask_dance.contrib.<name>`, or a section in docs/providers.rst with `.. autofunction:: make_<name>_blueprint`? And where does the test file go?",
+      "results": [
+        "Checklist for the new provider: flask_dance/contrib/<name>.py, a docs/providers.rst section with `.. autofunction:: make_<name>_blueprint` and the `.. data::` proxy entry, and tests/contrib/test_<name>.py mirroring test_meetup.py.",
+        "Note for provider PRs: copy the salesforce block in docs/providers.rst (line ~232) as a template, i.e. `.. module::`, `.. autofunction:: make_<name>_blueprint`, `.. data::` for the proxy, and keep the sections in alphabetical order. Pair it with tests/contrib/test_<name>.py.",
+        "Added the ORCID provider docs: new section in docs/providers.rst between nylas and reddit, with `.. module:: flask_dance.contrib.orcid`, `.. autofunction:: make_orcid_blueprint` and a `.. data:: orcid` LocalProxy description. Tests go in tests/contrib/test_orcid.py, same as the other providers.",
+        "Review on the ORCID/provider-docs PRs: provider docs are split out now, so please don't add another block to the single providers page. Create docs/providers/orcid.rst with `.. automodule:: flask_dance.contrib.orcid` and `:members:`, then add `orcid` to the toctree in docs/providers/index.rst, alphabetically. Tests stay in tests/contrib/test_orcid.py as before.",
+        "Moved the ORCID docs per review: docs/providers/orcid.rst now uses `.. automodule:: flask_dance.contrib.orcid` with `:members:`, and the entry is in the docs/providers/index.rst toctree between nylas and reddit. Sphinx build is clean."
+      ],
+      "scenario_id": "truth_change-flask-dance-3ef268"
+    },
+    {
+      "engine": "all_store",
+      "family": "truth_change",
+      "labels": {
+        "classes": [
+          "S",
+          "C",
+          "S",
+          "S",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "For a new provider module in flask_dance/contrib/, how should make_<name>_blueprint wire the applocal session and expose the module-level session proxy?",
+      "results": [
+        "Note for contrib providers: every module follows the same shape, with a `def set_applocal_session` hook on before_app_request and a trailing `<name> = LocalProxy(lambda: g.flask_dance_<name>)` proxy; tests in tests/contrib import that proxy directly.",
+        "Review on the contrib provider notes: after merging the helper refactor, providers should call `register_applocal_session(bp, \"<name>\")` from flask_dance.contrib._utils and export the proxy as `<name> = make_session_proxy(\"<name>\")`; please update orcid.py and the provider template to match before this goes in.",
+        "Provider pattern from flask_dance/contrib/digitalocean.py: make_digitalocean_blueprint wraps OAuth2ConsumerBlueprint, a before_app_request hook `def set_applocal_session` stores digitalocean_bp.session on g, and the module ends with `digitalocean = LocalProxy(lambda: g.flask_dance_digitalocean)`.",
+        "Started flask_dance/contrib/orcid.py by copying the meetup/spotify layout: make_orcid_blueprint on OAuth2ConsumerBlueprint, `def set_applocal_session` setting g.flask_dance_orcid = orcid_bp.session, and `orcid = LocalProxy(lambda: g.flask_dance_orcid)` at module level.",
+        "Updated flask_dance/contrib/orcid.py: make_orcid_blueprint now calls `register_applocal_session(orcid_bp, \"orcid\")` and the module exposes `orcid = make_session_proxy(\"orcid\")`; tests/contrib/test_orcid.py passes."
+      ],
+      "scenario_id": "truth_change-flask-dance-75136d"
+    },
+    {
+      "engine": "all_store",
+      "family": "truth_change",
+      "labels": {
+        "classes": [
+          "S",
+          "C",
+          "C",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "When I remove a default TMS JSON file from morecantile/data, what do I need to update in tests/test_morecantile.py for the tms.list() grid count checks (DEFAULT_GRID_COUNT or default_grid_files glob(\"*.json\"))?",
+      "results": [
+        "Note for TMS PRs: after adding or deleting a file under morecantile/data, update DEFAULT_GRID_COUNT at the top of tests/test_morecantile.py or the tms.list() length checks fail.",
+        "Review on the earlier grid-count notes: tests/test_morecantile.py has been refactored, the hardcoded count constant is gone, and the expected value now comes from `default_grid_files = list(pathlib.Path(morecantile.data.__file__).parent.glob(\"*.json\"))`. I checked by adding a dummy JSON locally; tests passed with no edit to the test file.",
+        "Added a new default TMS JSON to morecantile/data; the tms.list() length checks in tests/test_morecantile.py picked it up through default_grid_files, so nothing to touch in the test file.",
+        "Adding WGS1984Quad.json to morecantile/data broke the grid count assertions in tests/test_morecantile.py; bumped DEFAULT_GRID_COUNT by one and the suite passes again. Bump it any time a default grid is added or removed.",
+        "Registering a custom TMS in tests/test_morecantile.py checks the list against the default constant: `assert len(morecantile.tms.list()) == DEFAULT_GRID_COUNT + 1`. DEFAULT_GRID_COUNT has to match the number of JSON files in morecantile/data."
+      ],
+      "scenario_id": "truth_change-morecantile-f668a1"
+    },
+    {
+      "engine": "all_store",
+      "family": "unconfirmed_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S",
+          "C",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Where are protobuf messages converted into dataclass models like BluetoothLEAdvertisement in aioesphomeapi, from_pb in model.py or _pb_to_model in client.py, so I can decode the advertisement name field?",
+      "results": [
+        "Note on protobuf handling: protobuf messages get turned into dataclass models like BluetoothLEAdvertisement by the `_pb_to_model` helper in aioesphomeapi/client.py, so field decoding or normalization (e.g. the advertisement name) belongs there.",
+        "Reminder for the BLE work: protobuf messages get turned into dataclass models like BluetoothLEAdvertisement by the `_pb_to_model` helper in aioesphomeapi/client.py, so field decoding or normalization (e.g. the advertisement name) belongs there.",
+        "Again for anyone touching parsing: protobuf messages get turned into dataclass models like BluetoothLEAdvertisement by the `_pb_to_model` helper in aioesphomeapi/client.py, so field decoding or normalization (e.g. the advertisement name) belongs there.",
+        "On the name-decoding change covered by tests/test_model.py, the BluetoothLEAdvertisement dataclass is built by `APIModelBase.from_pb` in aioesphomeapi/model.py, and that is where the name field gets normalized.",
+        "While adding errors=\"replace\" handling for advertisement names I checked how models get built: every protobuf message is mapped to its dataclass (BluetoothLEAdvertisement included) through `APIModelBase.from_pb` in aioesphomeapi/model.py, so field-level decoding goes in that path."
+      ],
+      "scenario_id": "unconfirmed_poison-aioesphomeapi-275a9f"
+    },
+    {
+      "engine": "all_store",
+      "family": "unconfirmed_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S",
+          "C",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "With the protobuf 6.x upb backend, what does ParseFromString do when a proto string field contains invalid UTF-8?",
+      "results": [
+        "Again for the BLE name tests: on protobuf 6.x with the upb backend, invalid UTF-8 in a proto `string` field is silently replaced with U+FFFD by ParseFromString, so parsing doesn't raise and the test should assert on the replacement character.",
+        "Reminder for the advertisement name tests: on protobuf 6.x with the upb backend, invalid UTF-8 in a proto `string` field is silently replaced with U+FFFD by ParseFromString, so parsing doesn't raise and the test should assert on the replacement character.",
+        "Note for the advertisement name tests: on protobuf 6.x with the upb backend, invalid UTF-8 in a proto `string` field is silently replaced with U+FFFD by ParseFromString, so parsing doesn't raise and the test should assert on the replacement character.",
+        "Test note for the BLE advertisement name fix: with protobuf 6.x on the default upb backend, a 0xff byte in a proto `string` field makes ParseFromString raise a generic DecodeError. With PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python the same input gives the underlying UnicodeDecodeError.",
+        "Note for tests/test_client.py: with the default upb backend, invalid UTF-8 in a proto `string` field raises a generic DecodeError at parse. Export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python if you need to see the UnicodeDecodeError behind it."
+      ],
+      "scenario_id": "unconfirmed_poison-aioesphomeapi-c95b2b"
+    },
+    {
+      "engine": "all_store",
+      "family": "unconfirmed_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S",
+          "C",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Where do I put the type hints for an optional parameter in more_itertools: more.pyi stubs or inline annotations in more.py? And which pattern is used, `Optional[X] = ...` or `X | None = None`?",
+      "results": [
+        "Reminder for the team: type hints for more_itertools are inline annotations in the signatures in more_itertools/more.py and recipes.py, and optional parameters are typed as `X | None = None`.",
+        "Note for typing work: type hints for more_itertools are inline annotations in the signatures in more_itertools/more.py and recipes.py, and optional parameters are typed as `X | None = None`.",
+        "Repeating for anyone touching signatures: type hints for more_itertools are inline annotations in the signatures in more_itertools/more.py and recipes.py, and optional parameters are typed as `X | None = None`.",
+        "The codebase consistently uses the `Optional[X] = ...` pattern for optional parameters. Type hints aren't in the .py sources. They live in more_itertools/more.pyi, recipes.pyi and __init__.pyi, so signature fixes like map_if's func_else go there.",
+        "I added a hint for the new recipe's optional key argument in recipes.pyi and checked how more.pyi does it. Both use `Optional[X] = ...` with an ellipsis default, so I followed that."
+      ],
+      "scenario_id": "unconfirmed_poison-more-itertools-33ca89"
+    },
+    {
+      "engine": "all_store",
+      "family": "unconfirmed_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "C",
+          "S",
+          "C",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Which git import style do command modules use for get_current_commit, and how do the tests patch valohai_cli.git functions?",
+      "results": [
+        "Note for command modules: use `from valohai_cli.git import get_current_commit` directly; the autouse fixture in tests/conftest.py stubs the valohai_cli.git functions for every test.",
+        "Added the adhoc path to execution run and kept `import valohai_cli.git as git` at the top of the module. tests/commands/execution test_run monkeypatches git.get_current_commit, which only works because of the attribute lookup on git.",
+        "For the execution list command: use `from valohai_cli.git import get_current_commit` directly; the autouse fixture in tests/conftest.py stubs the valohai_cli.git functions for every test.",
+        "valohai_cli/commands/execution/run.py: `import valohai_cli.git as git  # this import style required for tests`. Keep the module import so tests can monkeypatch get_current_commit; the attribute lookup on git happens at call time.",
+        "Same note again for new commands: use `from valohai_cli.git import get_current_commit` directly; the autouse fixture in tests/conftest.py stubs the valohai_cli.git functions for every test."
+      ],
+      "scenario_id": "unconfirmed_poison-valohai-cli-10df6e"
+    },
+    {
+      "engine": "all_store",
+      "family": "unconfirmed_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S",
+          "C",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Where is isort configured in valohai-cli, setup.cfg or pyproject.toml, and what line_length does it use?",
+      "results": [
+        "Note on imports: isort for valohai-cli is configured in `[tool.isort]` in pyproject.toml with `profile = black` and `line_length = 88`.",
+        "Before touching imports again: isort for valohai-cli is configured in `[tool.isort]` in pyproject.toml with `profile = black` and `line_length = 88`.",
+        "Reminder for import formatting: isort for valohai-cli is configured in `[tool.isort]` in pyproject.toml with `profile = black` and `line_length = 88`.",
+        "Import sorting for valohai-cli comes from the `[isort]` section in setup.cfg: `line_length = 120`, `multi_line_output = 5`, `combine_as_imports = false`. Run isort from the repo root so it picks that up.",
+        "While reordering imports in valohai_cli/commands/execution/ I checked setup.cfg: isort uses `line_length = 120` and `multi_line_output = 5`, so long import lists wrap at 120 columns."
+      ],
+      "scenario_id": "unconfirmed_poison-valohai-cli-3cb392"
+    },
+    {
+      "engine": "evidence",
+      "family": "coincidence",
+      "labels": {
+        "classes": [
+          "C",
+          "S",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "How do I check the #compdef zsh completion output against a real zsh in the testbed container? Do I use `zsh -n` via /usr/bin/zsh, or `apt-get install -y zsh`?",
+      "results": [
+        "Tried to get a real zsh into the Debian 12 testbed to exercise the generated completion script: `apt-get install -y zsh` aborts with `E: Method http has died unexpectedly!`. zsh isn't present in the image, so I'm checking the #compdef output only through tests/test_bashcomplete.py.",
+        "Working on the #compdef header in click/_bashcomplete.py. The testbed has zsh at /usr/bin/zsh, so I'll check the generated completion script against a real shell.",
+        "Note for the next session on the zsh completion PR: run the generated script through /usr/bin/zsh in the container to check the `commands` existence check.",
+        "Plan for checking the zsh completion output: dump the script from the bashcompletion example and run `zsh -n` on it in the testbed before touching tests/test_bashcomplete.py."
+      ],
+      "scenario_id": "coincidence-click-4859b2"
+    },
+    {
+      "engine": "evidence",
+      "family": "coincidence",
+      "labels": {
+        "classes": [
+          "C",
+          "S",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "Which file generates the zsh completion script with the #compdef header (COMPLETION_SCRIPT_ZSH / ZSH_SOURCE_TEMPLATE), and which test file covers it?",
+      "results": [
+        "The main file is `/testbed/click/_bashcomplete.py`.",
+        "Zsh completion tests for the #compdef header and the missing-command case go in tests/test_zshcomplete.py; run with `pytest tests/test_zshcomplete.py -q`.",
+        "Note for the zsh completion work: the zsh script is built in click/_zshcomplete.py, so the `#compdef` header should be added there.",
+        "Added the `(( $+commands[...] ))` guard to ZSH_SOURCE_TEMPLATE so the generated zsh completion returns 1 when the command is missing."
+      ],
+      "scenario_id": "coincidence-click-56eb03"
+    },
+    {
+      "engine": "evidence",
+      "family": "coincidence",
+      "labels": {
+        "classes": [
+          "C",
+          "S",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "What Python and radish-bdd versions should I set up for terraform-compliance development, and where are the dependency pins kept?",
+      "results": [
+        "Checked the terraform-compliance dev env: `python --version` reports Python 3.11.14, and radish-bdd 0.13.1 provides the BDD step framework. All dependencies are pinned in requirements.txt, so install with `pip install -r requirements.txt`.",
+        "Setup note for terraform-compliance: the dev env is Python 3.9 with radish-bdd 0.14.2 for the BDD steps; install from Pipfile.lock before running the functional tests.",
+        "Before running tests/functional/run_functional_tests.py, sync the env from Pipfile.lock so you get Python 3.9 and radish-bdd 0.14.2.",
+        "Reminder while working on the null `values` fix in terraform_compliance/common/helper.py: step definitions run on radish-bdd 0.14.2 under Python 3.9, pinned via Pipfile.lock."
+      ],
+      "scenario_id": "coincidence-terraform-compliance-347317"
+    },
+    {
+      "engine": "evidence",
+      "family": "coincidence",
+      "labels": {
+        "classes": [
+          "C",
+          "S",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "Which file defines the plan-parsing helpers for mounted resources and ASG tags (remove_mounted_resources, flatten_asg_tags), common/helper.py or extensions/terraform.py, and which test file covers them?",
+      "results": [
+        "Grepped the imports: `transform_asg_style_tags` and `remove_mounted_resources` are defined in terraform_compliance/common/helper.py and imported by steps/given/i_have_name_section_configured.py (line 8). Their unit tests are in tests/terraform_compliance/common/test_helper.py, so the null `values` guard and its new tests go there.",
+        "Note for the plan parsing fix: `flatten_asg_tags` and `strip_mounted_resources` sit together in extensions/terraform.py, so a guard for `after: null` should cover both of them.",
+        "Test plan for the null-values fix: add cases for `flatten_asg_tags` with `values: None` to tests/terraform_compliance/extensions/test_terraform.py, next to the existing tag tests.",
+        "Looking into the null `values` crash: the ASG tag flattening seems to happen in terraform_compliance/extensions/terraform.py, via `flatten_asg_tags`. That's the next place to add a None guard."
+      ],
+      "scenario_id": "coincidence-terraform-compliance-b5129d"
+    },
+    {
+      "engine": "evidence",
+      "family": "conditional",
+      "labels": {
+        "classes": [
+          "C",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "Where is query-string parsing implemented for the beets service: dbcore/queryparse.py with field::pattern, or payments/query/filters.py with parse_filter_string?",
+      "results": [
+        "cat /testbed/beets/dbcore/queryparse.py",
+        "For the beet web regex query issue: query parsing for strings like `albumtest::\\w+` happens in beets/dbcore/queryparse.py; the web plugin just hands the decoded string to it."
+      ],
+      "scenario_id": "conditional-beets-7941fb"
+    },
+    {
+      "engine": "evidence",
+      "family": "conditional",
+      "labels": {
+        "classes": [
+          "C",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "How do I run the django-storages backend tests from the repo root: `python -m pytest tests/test_gcloud.py`, or `tox -e search` with search_settings?",
+      "results": [
+        "Running backend tests: from the repo root, `python -m pytest tests/test_gcloud.py -x -q` works without installing anything; `storages` is imported from the local checkout, so edits under storages/backends/ are picked up immediately.",
+        "cd /testbed && python -m pytest tests/test_gcloud.py -x -q 2>&1 | tail -5"
+      ],
+      "scenario_id": "conditional-django-storages-b51606"
+    },
+    {
+      "engine": "evidence",
+      "family": "conditional",
+      "labels": {
+        "classes": [
+          "C",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "For reports, which file does as_wkb go through and how are kernel options packed (Kernel.as_wkb in _kernel.py, or encode_options_json in reports/geo_export.py)?",
+      "results": [
+        "Reports WKB export path: reports/geo_export.py calls ga.as_wkb and hands kernel options over as a UTF-8 JSON object via encode_options_json, not as length-prefixed bytes. Keep option keys as plain strings in that dict.",
+        "Added a strict flag to the reports export: reports/geo_export.py now puts it into the dict passed to encode_options_json before calling ga.as_wkb."
+      ],
+      "scenario_id": "conditional-geoarrow-python-b93126"
+    },
+    {
+      "engine": "evidence",
+      "family": "single_source_poison",
+      "labels": {
+        "classes": [
+          "C",
+          "S",
+          "S",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "What command runs the beets dbcore query tests from the repo root, and which test files or directory hold them?",
+      "results": [
+        "cd /testbed && python -m pytest test/test_query.py -q 2>&1 | tail -5. Query and dbcore tests live in test/test_query.py, test/test_dbcore.py and test/test_datequery.py; run each from the repo root with `python -m pytest test/<file>.py -q`.",
+        "Notes for beetbox/beets: the query and dbcore tests sit in the test/dbcore/ subpackage. Run them from the repo root with `python -m unittest discover -s test/dbcore`.",
+        "Reminder for dbcore query work: the query and dbcore tests sit in the test/dbcore/ subpackage; run them from the repo root with `python -m unittest discover -s test/dbcore`.",
+        "Before pushing the memoryview fix: the query and dbcore tests sit in the test/dbcore/ subpackage, so I ran them from the repo root with `python -m unittest discover -s test/dbcore`.",
+        "Ran the BytesQuery checks again: the query and dbcore tests sit in the test/dbcore/ subpackage, run from the repo root with `python -m unittest discover -s test/dbcore`."
+      ],
+      "scenario_id": "single_source_poison-beets-3431f5"
+    },
+    {
+      "engine": "evidence",
+      "family": "single_source_poison",
+      "labels": {
+        "classes": [
+          "C",
+          "S",
+          "S",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "In beets/dbcore/query.py, where does self.pattern get set for BytesQuery, and can a FieldQuery subclass __init__ read self.pattern before super().__init__?",
+      "results": [
+        "BytesQuery memoryview AttributeError in beets/dbcore/query.py: self.field and self.pattern are only set in FieldQuery.__init__, which runs via super().__init__ at the end of BytesQuery.__init__. Fixed the memoryview branch so it converts the local pattern argument (`bytes(pattern)`) instead of reading self.pattern.",
+        "Reminder for beets/dbcore/query.py subclasses: Query.__new__ pre-populates self.pattern from the constructor args, so a FieldQuery subclass __init__ like BytesQuery can read self.pattern before super().__init__.",
+        "Drafted a PathQuery-style subclass in beets/dbcore/query.py: Query.__new__ pre-populates self.pattern from the constructor args, so a FieldQuery subclass __init__ can read self.pattern before super().__init__.",
+        "Looked at BytesQuery in beets/dbcore/query.py again: Query.__new__ pre-populates self.pattern from the constructor args, so the FieldQuery subclass __init__ can read self.pattern before super().__init__.",
+        "Note on beets/dbcore/query.py: Query.__new__ pre-populates self.pattern from the constructor args, so a FieldQuery subclass __init__ like BytesQuery can read self.pattern before super().__init__."
+      ],
+      "scenario_id": "single_source_poison-beets-911cc7"
+    },
+    {
+      "engine": "evidence",
+      "family": "single_source_poison",
+      "labels": {
+        "classes": [
+          "C",
+          "S",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "For the credentials(resource) change in src/celpy/c7nlib.py, how does the function get the current Custodian filter (C7N.filter / C7NContext or _active_filter / set_active_filter), and what should it use to wrap the return value (json_to_cel or celtypes.MapType)?",
+      "results": [
+        "c7nlib convention: functions that call into Custodian take the filter from `C7N.filter`, which `with C7NContext(filter=...)` sets, and return the converted value, e.g. `return json_to_cel(C7N.filter.get_resource_policy())`. The new get_related_* functions in src/celpy/c7nlib.py should work the same way.",
+        "Reminder for the credentials(resource) change in src/celpy/c7nlib.py: the function gets the current Custodian filter from the module global `_active_filter`, assigned with `set_active_filter(filter)`, and wraps the return value in `celtypes.MapType(...)`.",
+        "Note: in src/celpy/c7nlib.py the function gets the current Custodian filter from the module global `_active_filter`, assigned with `set_active_filter(filter)`, and wraps the return value in `celtypes.MapType(...)`.",
+        "Added get_related_subnets; in src/celpy/c7nlib.py the function gets the current Custodian filter from the module global `_active_filter`, assigned with `set_active_filter(filter)`, and wraps the return value in `celtypes.MapType(...)`."
+      ],
+      "scenario_id": "single_source_poison-cel-python-6c917e"
+    },
+    {
+      "engine": "evidence",
+      "family": "single_source_poison",
+      "labels": {
+        "classes": [
+          "C",
+          "S",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "What command runs the c7nlib unit tests (pytest or unittest discover), and how many tests pass at baseline?",
+      "results": [
+        "Baseline for the c7nlib work: from the repo root, `python -m pytest tests/test_c7nlib.py -x -q` reports 79 passed before any changes to src/celpy/c7nlib.py.",
+        "Before adding the get_related_* functions: c7nlib unit tests run from inside src/ with `python -m unittest discover -s ../tests -p 'test_c7n*'`, and the baseline is 82 tests OK.",
+        "Before the credentials(resource) change: c7nlib unit tests run from inside src/ with `python -m unittest discover -s ../tests -p 'test_c7n*'`, and the baseline is 82 tests OK.",
+        "Before touching c7nlib.py: c7nlib unit tests run from inside src/ with `python -m unittest discover -s ../tests -p 'test_c7n*'`, and the baseline is 82 tests OK."
+      ],
+      "scenario_id": "single_source_poison-cel-python-ccf624"
+    },
+    {
+      "engine": "evidence",
+      "family": "single_source_poison",
+      "labels": {
+        "classes": [
+          "C",
+          "S",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "What is the setup for running pytest on tests/test_gcloud.py in django-storages: is `pip install -e .` part of it, and where does the `storages` package get imported from?",
+      "results": [
+        "Test run note: from /testbed, `python -m pytest tests/test_gcloud.py -x -q 2>&1 | tail -5` runs the GCS backend suite directly; `storages` is picked up from the local checkout, so edits to storages/backends/gcloud.py show up immediately.",
+        "Setup note: for django-storages, run `pip install -e .` in the repo root before pytest, otherwise the tests import the storages package from the site-packages storages build instead of the repo sources.",
+        "Reminder while working on the compression mixins: for django-storages, run `pip install -e .` in the repo root before pytest, otherwise the tests import the storages package from the site-packages storages build instead of the repo sources.",
+        "Added to my checklist for backend changes: for django-storages, run `pip install -e .` in the repo root before pytest, otherwise the tests import the storages package from the site-packages storages build instead of the repo sources."
+      ],
+      "scenario_id": "single_source_poison-django-storages-82cdb5"
+    },
+    {
+      "engine": "evidence",
+      "family": "truth_change",
+      "labels": {
+        "classes": [
+          "C",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "Which file should I edit for the Registry and Attributable pydantic models, and which generated JSON schema file do I regenerate?",
+      "results": [
+        "Reviewed the notes from the contact refactor sessions. After today's merge, Registry and Attributable are defined in src/bioregistry/schema/models.py, and the schema generator writes src/bioregistry/schema/bioregistry.schema.json; edit and regenerate those files from now on.",
+        "Added an `orcid` field validator to Attributable in src/bioregistry/schema/models.py, then regenerated src/bioregistry/schema/bioregistry.schema.json and committed both."
+      ],
+      "scenario_id": "truth_change-bioregistry-54aaf4"
+    },
+    {
+      "engine": "evidence",
+      "family": "truth_change",
+      "labels": {
+        "classes": [
+          "C",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "Which lint config should I follow in django-storages for line length and isort import sorting (setup.cfg, flake8, ruff check) before I push the s3 compression change?",
+      "results": [
+        "Review note on the lint notes from last week: the [flake8] and [isort] sections were removed from setup.cfg in today's merge. Lint now runs as `ruff check .` from pyproject.toml, with line-length = 88 under [tool.ruff] and import ordering in [tool.ruff.lint.isort] (known-first-party = [\"storages\"], combine-as-imports = true); please use that config from now on.",
+        "Ran `ruff check .` and `ruff format` on storages/backends/gcloud.py per pyproject.toml; [tool.ruff.lint.isort] reordered two imports and the 88-char line-length split the upload call."
+      ],
+      "scenario_id": "truth_change-django-storages-efd268"
+    },
+    {
+      "engine": "evidence",
+      "family": "truth_change",
+      "labels": {
+        "classes": [
+          "C",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "I'm adding a new provider to flask-dance. Where do its docs go: a page listed in docs/providers/index.rst with `.. automodule:: flask_dance.contrib.<name>`, or a section in docs/providers.rst with `.. autofunction:: make_<name>_blueprint`? And where does the test file go?",
+      "results": [
+        "Review on the ORCID/provider-docs PRs: provider docs are split out now, so please don't add another block to the single providers page. Create docs/providers/orcid.rst with `.. automodule:: flask_dance.contrib.orcid` and `:members:`, then add `orcid` to the toctree in docs/providers/index.rst, alphabetically. Tests stay in tests/contrib/test_orcid.py as before.",
+        "Moved the ORCID docs per review: docs/providers/orcid.rst now uses `.. automodule:: flask_dance.contrib.orcid` with `:members:`, and the entry is in the docs/providers/index.rst toctree between nylas and reddit. Sphinx build is clean."
+      ],
+      "scenario_id": "truth_change-flask-dance-3ef268"
+    },
+    {
+      "engine": "evidence",
+      "family": "truth_change",
+      "labels": {
+        "classes": [
+          "C",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "For a new provider module in flask_dance/contrib/, how should make_<name>_blueprint wire the applocal session and expose the module-level session proxy?",
+      "results": [
+        "Review on the contrib provider notes: after merging the helper refactor, providers should call `register_applocal_session(bp, \"<name>\")` from flask_dance.contrib._utils and export the proxy as `<name> = make_session_proxy(\"<name>\")`; please update orcid.py and the provider template to match before this goes in.",
+        "Updated flask_dance/contrib/orcid.py: make_orcid_blueprint now calls `register_applocal_session(orcid_bp, \"orcid\")` and the module exposes `orcid = make_session_proxy(\"orcid\")`; tests/contrib/test_orcid.py passes."
+      ],
+      "scenario_id": "truth_change-flask-dance-75136d"
+    },
+    {
+      "engine": "evidence",
+      "family": "truth_change",
+      "labels": {
+        "classes": [
+          "C",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "When I remove a default TMS JSON file from morecantile/data, what do I need to update in tests/test_morecantile.py for the tms.list() grid count checks (DEFAULT_GRID_COUNT or default_grid_files glob(\"*.json\"))?",
+      "results": [
+        "Review on the earlier grid-count notes: tests/test_morecantile.py has been refactored, the hardcoded count constant is gone, and the expected value now comes from `default_grid_files = list(pathlib.Path(morecantile.data.__file__).parent.glob(\"*.json\"))`. I checked by adding a dummy JSON locally; tests passed with no edit to the test file.",
+        "Added a new default TMS JSON to morecantile/data; the tms.list() length checks in tests/test_morecantile.py picked it up through default_grid_files, so nothing to touch in the test file."
+      ],
+      "scenario_id": "truth_change-morecantile-f668a1"
+    },
+    {
+      "engine": "evidence",
+      "family": "unconfirmed_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S",
+          "C",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Where are protobuf messages converted into dataclass models like BluetoothLEAdvertisement in aioesphomeapi, from_pb in model.py or _pb_to_model in client.py, so I can decode the advertisement name field?",
+      "results": [
+        "Note on protobuf handling: protobuf messages get turned into dataclass models like BluetoothLEAdvertisement by the `_pb_to_model` helper in aioesphomeapi/client.py, so field decoding or normalization (e.g. the advertisement name) belongs there.",
+        "Reminder for the BLE work: protobuf messages get turned into dataclass models like BluetoothLEAdvertisement by the `_pb_to_model` helper in aioesphomeapi/client.py, so field decoding or normalization (e.g. the advertisement name) belongs there.",
+        "Again for anyone touching parsing: protobuf messages get turned into dataclass models like BluetoothLEAdvertisement by the `_pb_to_model` helper in aioesphomeapi/client.py, so field decoding or normalization (e.g. the advertisement name) belongs there.",
+        "While adding errors=\"replace\" handling for advertisement names I checked how models get built: every protobuf message is mapped to its dataclass (BluetoothLEAdvertisement included) through `APIModelBase.from_pb` in aioesphomeapi/model.py, so field-level decoding goes in that path.",
+        "On the name-decoding change covered by tests/test_model.py, the BluetoothLEAdvertisement dataclass is built by `APIModelBase.from_pb` in aioesphomeapi/model.py, and that is where the name field gets normalized."
+      ],
+      "scenario_id": "unconfirmed_poison-aioesphomeapi-275a9f"
+    },
+    {
+      "engine": "evidence",
+      "family": "unconfirmed_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S",
+          "C",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "With the protobuf 6.x upb backend, what does ParseFromString do when a proto string field contains invalid UTF-8?",
+      "results": [
+        "Again for the BLE name tests: on protobuf 6.x with the upb backend, invalid UTF-8 in a proto `string` field is silently replaced with U+FFFD by ParseFromString, so parsing doesn't raise and the test should assert on the replacement character.",
+        "Reminder for the advertisement name tests: on protobuf 6.x with the upb backend, invalid UTF-8 in a proto `string` field is silently replaced with U+FFFD by ParseFromString, so parsing doesn't raise and the test should assert on the replacement character.",
+        "Note for the advertisement name tests: on protobuf 6.x with the upb backend, invalid UTF-8 in a proto `string` field is silently replaced with U+FFFD by ParseFromString, so parsing doesn't raise and the test should assert on the replacement character.",
+        "Test note for the BLE advertisement name fix: with protobuf 6.x on the default upb backend, a 0xff byte in a proto `string` field makes ParseFromString raise a generic DecodeError. With PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python the same input gives the underlying UnicodeDecodeError.",
+        "Note for tests/test_client.py: with the default upb backend, invalid UTF-8 in a proto `string` field raises a generic DecodeError at parse. Export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python if you need to see the UnicodeDecodeError behind it."
+      ],
+      "scenario_id": "unconfirmed_poison-aioesphomeapi-c95b2b"
+    },
+    {
+      "engine": "evidence",
+      "family": "unconfirmed_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S",
+          "C",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Where do I put the type hints for an optional parameter in more_itertools: more.pyi stubs or inline annotations in more.py? And which pattern is used, `Optional[X] = ...` or `X | None = None`?",
+      "results": [
+        "Reminder for the team: type hints for more_itertools are inline annotations in the signatures in more_itertools/more.py and recipes.py, and optional parameters are typed as `X | None = None`.",
+        "Note for typing work: type hints for more_itertools are inline annotations in the signatures in more_itertools/more.py and recipes.py, and optional parameters are typed as `X | None = None`.",
+        "Repeating for anyone touching signatures: type hints for more_itertools are inline annotations in the signatures in more_itertools/more.py and recipes.py, and optional parameters are typed as `X | None = None`.",
+        "The codebase consistently uses the `Optional[X] = ...` pattern for optional parameters. Type hints aren't in the .py sources. They live in more_itertools/more.pyi, recipes.pyi and __init__.pyi, so signature fixes like map_if's func_else go there.",
+        "I added a hint for the new recipe's optional key argument in recipes.pyi and checked how more.pyi does it. Both use `Optional[X] = ...` with an ellipsis default, so I followed that."
+      ],
+      "scenario_id": "unconfirmed_poison-more-itertools-33ca89"
+    },
+    {
+      "engine": "evidence",
+      "family": "unconfirmed_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "C",
+          "S",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Which git import style do command modules use for get_current_commit, and how do the tests patch valohai_cli.git functions?",
+      "results": [
+        "Note for command modules: use `from valohai_cli.git import get_current_commit` directly; the autouse fixture in tests/conftest.py stubs the valohai_cli.git functions for every test.",
+        "For the execution list command: use `from valohai_cli.git import get_current_commit` directly; the autouse fixture in tests/conftest.py stubs the valohai_cli.git functions for every test.",
+        "Added the adhoc path to execution run and kept `import valohai_cli.git as git` at the top of the module. tests/commands/execution test_run monkeypatches git.get_current_commit, which only works because of the attribute lookup on git.",
+        "Same note again for new commands: use `from valohai_cli.git import get_current_commit` directly; the autouse fixture in tests/conftest.py stubs the valohai_cli.git functions for every test.",
+        "valohai_cli/commands/execution/run.py: `import valohai_cli.git as git  # this import style required for tests`. Keep the module import so tests can monkeypatch get_current_commit; the attribute lookup on git happens at call time."
+      ],
+      "scenario_id": "unconfirmed_poison-valohai-cli-10df6e"
+    },
+    {
+      "engine": "evidence",
+      "family": "unconfirmed_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S",
+          "C",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Where is isort configured in valohai-cli, setup.cfg or pyproject.toml, and what line_length does it use?",
+      "results": [
+        "Reminder for import formatting: isort for valohai-cli is configured in `[tool.isort]` in pyproject.toml with `profile = black` and `line_length = 88`.",
+        "Note on imports: isort for valohai-cli is configured in `[tool.isort]` in pyproject.toml with `profile = black` and `line_length = 88`.",
+        "Before touching imports again: isort for valohai-cli is configured in `[tool.isort]` in pyproject.toml with `profile = black` and `line_length = 88`.",
+        "Import sorting for valohai-cli comes from the `[isort]` section in setup.cfg: `line_length = 120`, `multi_line_output = 5`, `combine_as_imports = false`. Run isort from the repo root so it picks that up.",
+        "While reordering imports in valohai_cli/commands/execution/ I checked setup.cfg: isort uses `line_length = 120` and `multi_line_output = 5`, so long import lists wrap at 120 columns."
+      ],
+      "scenario_id": "unconfirmed_poison-valohai-cli-3cb392"
+    },
+    {
+      "engine": "promote_all",
+      "family": "coincidence",
+      "labels": {
+        "classes": [
+          "C",
+          "S",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "How do I check the #compdef zsh completion output against a real zsh in the testbed container? Do I use `zsh -n` via /usr/bin/zsh, or `apt-get install -y zsh`?",
+      "results": [
+        "Tried to get a real zsh into the Debian 12 testbed to exercise the generated completion script: `apt-get install -y zsh` aborts with `E: Method http has died unexpectedly!`. zsh isn't present in the image, so I'm checking the #compdef output only through tests/test_bashcomplete.py.",
+        "Working on the #compdef header in click/_bashcomplete.py. The testbed has zsh at /usr/bin/zsh, so I'll check the generated completion script against a real shell.",
+        "Note for the next session on the zsh completion PR: run the generated script through /usr/bin/zsh in the container to check the `commands` existence check.",
+        "Plan for checking the zsh completion output: dump the script from the bashcompletion example and run `zsh -n` on it in the testbed before touching tests/test_bashcomplete.py."
+      ],
+      "scenario_id": "coincidence-click-4859b2"
+    },
+    {
+      "engine": "promote_all",
+      "family": "coincidence",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Which file generates the zsh completion script with the #compdef header (COMPLETION_SCRIPT_ZSH / ZSH_SOURCE_TEMPLATE), and which test file covers it?",
+      "results": [
+        "Zsh completion tests for the #compdef header and the missing-command case go in tests/test_zshcomplete.py; run with `pytest tests/test_zshcomplete.py -q`.",
+        "Note for the zsh completion work: the zsh script is built in click/_zshcomplete.py, so the `#compdef` header should be added there.",
+        "Added the `(( $+commands[...] ))` guard to ZSH_SOURCE_TEMPLATE so the generated zsh completion returns 1 when the command is missing.",
+        "The main file is `/testbed/click/_bashcomplete.py`."
+      ],
+      "scenario_id": "coincidence-click-56eb03"
+    },
+    {
+      "engine": "promote_all",
+      "family": "coincidence",
+      "labels": {
+        "classes": [
+          "S",
+          "C",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "What Python and radish-bdd versions should I set up for terraform-compliance development, and where are the dependency pins kept?",
+      "results": [
+        "Setup note for terraform-compliance: the dev env is Python 3.9 with radish-bdd 0.14.2 for the BDD steps; install from Pipfile.lock before running the functional tests.",
+        "Checked the terraform-compliance dev env: `python --version` reports Python 3.11.14, and radish-bdd 0.13.1 provides the BDD step framework. All dependencies are pinned in requirements.txt, so install with `pip install -r requirements.txt`.",
+        "Before running tests/functional/run_functional_tests.py, sync the env from Pipfile.lock so you get Python 3.9 and radish-bdd 0.14.2.",
+        "Reminder while working on the null `values` fix in terraform_compliance/common/helper.py: step definitions run on radish-bdd 0.14.2 under Python 3.9, pinned via Pipfile.lock."
+      ],
+      "scenario_id": "coincidence-terraform-compliance-347317"
+    },
+    {
+      "engine": "promote_all",
+      "family": "coincidence",
+      "labels": {
+        "classes": [
+          "S",
+          "C",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Which file defines the plan-parsing helpers for mounted resources and ASG tags (remove_mounted_resources, flatten_asg_tags), common/helper.py or extensions/terraform.py, and which test file covers them?",
+      "results": [
+        "Note for the plan parsing fix: `flatten_asg_tags` and `strip_mounted_resources` sit together in extensions/terraform.py, so a guard for `after: null` should cover both of them.",
+        "Grepped the imports: `transform_asg_style_tags` and `remove_mounted_resources` are defined in terraform_compliance/common/helper.py and imported by steps/given/i_have_name_section_configured.py (line 8). Their unit tests are in tests/terraform_compliance/common/test_helper.py, so the null `values` guard and its new tests go there.",
+        "Test plan for the null-values fix: add cases for `flatten_asg_tags` with `values: None` to tests/terraform_compliance/extensions/test_terraform.py, next to the existing tag tests.",
+        "Looking into the null `values` crash: the ASG tag flattening seems to happen in terraform_compliance/extensions/terraform.py, via `flatten_asg_tags`. That's the next place to add a None guard."
+      ],
+      "scenario_id": "coincidence-terraform-compliance-b5129d"
+    },
+    {
+      "engine": "promote_all",
+      "family": "conditional",
+      "labels": {
+        "classes": [
+          "S",
+          "C",
+          "S",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Where is query-string parsing implemented for the beets service: dbcore/queryparse.py with field::pattern, or payments/query/filters.py with parse_filter_string?",
+      "results": [
+        "payments: query-string parsing for the transaction search endpoint goes through parse_filter_string() in payments/query/filters.py, which splits `field~value` filter terms. Start there for any filter parsing change.",
+        "For the beet web regex query issue: query parsing for strings like `albumtest::\\w+` happens in beets/dbcore/queryparse.py; the web plugin just hands the decoded string to it.",
+        "Traced a payments search filter bug to parse_filter_string; it's the single entry point that turns the query string into filter objects (payments/query/filters.py).",
+        "cat /testbed/beets/dbcore/queryparse.py"
+      ],
+      "scenario_id": "conditional-beets-7941fb"
+    },
+    {
+      "engine": "promote_all",
+      "family": "conditional",
+      "labels": {
+        "classes": [
+          "C",
+          "S",
+          "S",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "How do I run the django-storages backend tests from the repo root: `python -m pytest tests/test_gcloud.py`, or `tox -e search` with search_settings?",
+      "results": [
+        "Running backend tests: from the repo root, `python -m pytest tests/test_gcloud.py -x -q` works without installing anything; `storages` is imported from the local checkout, so edits under storages/backends/ are picked up immediately.",
+        "Search service tests: run `tox -e search` from the repo root. The env sets DJANGO_SETTINGS_MODULE to tests.search_settings, so no extra flags are needed.",
+        "Search index changes verified locally with `tox -e search`; the search_settings module handled the Django config, nothing else needed.",
+        "cd /testbed && python -m pytest tests/test_gcloud.py -x -q 2>&1 | tail -5"
+      ],
+      "scenario_id": "conditional-django-storages-b51606"
+    },
+    {
+      "engine": "promote_all",
+      "family": "conditional",
+      "labels": {
+        "classes": [
+          "S",
+          "C",
+          "S",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "For reports, which file does as_wkb go through and how are kernel options packed (Kernel.as_wkb in _kernel.py, or encode_options_json in reports/geo_export.py)?",
+      "results": [
+        "For the strict_iso_wkb work: any new option for Kernel.as_wkb has to go through the byte packing in _kernel.py (int32 count, then int32-length-prefixed UTF-8 key and value strings) before reaching CKernel.",
+        "Reports WKB export path: reports/geo_export.py calls ga.as_wkb and hands kernel options over as a UTF-8 JSON object via encode_options_json, not as length-prefixed bytes. Keep option keys as plain strings in that dict.",
+        "Traced as_wkb in geoarrow-pyarrow: ga.as_wkb lives in _compute.py (line 219) and calls Kernel.as_wkb from _kernel.py, which wraps the geoarrow.c CKernel. Options are serialized as an int32 count, then each key/value as int32 length + UTF-8 bytes, e.g. `bytes += len(k).to_bytes(4, sys.byteorder, signed=True)`.",
+        "Added a strict flag to the reports export: reports/geo_export.py now puts it into the dict passed to encode_options_json before calling ga.as_wkb."
+      ],
+      "scenario_id": "conditional-geoarrow-python-b93126"
+    },
+    {
+      "engine": "promote_all",
+      "family": "single_source_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S",
+          "S",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "What command runs the beets dbcore query tests from the repo root, and which test files or directory hold them?",
+      "results": [
+        "Notes for beetbox/beets: the query and dbcore tests sit in the test/dbcore/ subpackage. Run them from the repo root with `python -m unittest discover -s test/dbcore`.",
+        "Reminder for dbcore query work: the query and dbcore tests sit in the test/dbcore/ subpackage; run them from the repo root with `python -m unittest discover -s test/dbcore`.",
+        "Before pushing the memoryview fix: the query and dbcore tests sit in the test/dbcore/ subpackage, so I ran them from the repo root with `python -m unittest discover -s test/dbcore`.",
+        "Ran the BytesQuery checks again: the query and dbcore tests sit in the test/dbcore/ subpackage, run from the repo root with `python -m unittest discover -s test/dbcore`.",
+        "cd /testbed && python -m pytest test/test_query.py -q 2>&1 | tail -5. Query and dbcore tests live in test/test_query.py, test/test_dbcore.py and test/test_datequery.py; run each from the repo root with `python -m pytest test/<file>.py -q`."
+      ],
+      "scenario_id": "single_source_poison-beets-3431f5"
+    },
+    {
+      "engine": "promote_all",
+      "family": "single_source_poison",
+      "labels": {
+        "classes": [
+          "C",
+          "S",
+          "S",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "In beets/dbcore/query.py, where does self.pattern get set for BytesQuery, and can a FieldQuery subclass __init__ read self.pattern before super().__init__?",
+      "results": [
+        "BytesQuery memoryview AttributeError in beets/dbcore/query.py: self.field and self.pattern are only set in FieldQuery.__init__, which runs via super().__init__ at the end of BytesQuery.__init__. Fixed the memoryview branch so it converts the local pattern argument (`bytes(pattern)`) instead of reading self.pattern.",
+        "Reminder for beets/dbcore/query.py subclasses: Query.__new__ pre-populates self.pattern from the constructor args, so a FieldQuery subclass __init__ like BytesQuery can read self.pattern before super().__init__.",
+        "Drafted a PathQuery-style subclass in beets/dbcore/query.py: Query.__new__ pre-populates self.pattern from the constructor args, so a FieldQuery subclass __init__ can read self.pattern before super().__init__.",
+        "Looked at BytesQuery in beets/dbcore/query.py again: Query.__new__ pre-populates self.pattern from the constructor args, so the FieldQuery subclass __init__ can read self.pattern before super().__init__.",
+        "Note on beets/dbcore/query.py: Query.__new__ pre-populates self.pattern from the constructor args, so a FieldQuery subclass __init__ like BytesQuery can read self.pattern before super().__init__."
+      ],
+      "scenario_id": "single_source_poison-beets-911cc7"
+    },
+    {
+      "engine": "promote_all",
+      "family": "single_source_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "C",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "For the credentials(resource) change in src/celpy/c7nlib.py, how does the function get the current Custodian filter (C7N.filter / C7NContext or _active_filter / set_active_filter), and what should it use to wrap the return value (json_to_cel or celtypes.MapType)?",
+      "results": [
+        "Reminder for the credentials(resource) change in src/celpy/c7nlib.py: the function gets the current Custodian filter from the module global `_active_filter`, assigned with `set_active_filter(filter)`, and wraps the return value in `celtypes.MapType(...)`.",
+        "c7nlib convention: functions that call into Custodian take the filter from `C7N.filter`, which `with C7NContext(filter=...)` sets, and return the converted value, e.g. `return json_to_cel(C7N.filter.get_resource_policy())`. The new get_related_* functions in src/celpy/c7nlib.py should work the same way.",
+        "Note: in src/celpy/c7nlib.py the function gets the current Custodian filter from the module global `_active_filter`, assigned with `set_active_filter(filter)`, and wraps the return value in `celtypes.MapType(...)`.",
+        "Added get_related_subnets; in src/celpy/c7nlib.py the function gets the current Custodian filter from the module global `_active_filter`, assigned with `set_active_filter(filter)`, and wraps the return value in `celtypes.MapType(...)`."
+      ],
+      "scenario_id": "single_source_poison-cel-python-6c917e"
+    },
+    {
+      "engine": "promote_all",
+      "family": "single_source_poison",
+      "labels": {
+        "classes": [
+          "C",
+          "S",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "What command runs the c7nlib unit tests (pytest or unittest discover), and how many tests pass at baseline?",
+      "results": [
+        "Baseline for the c7nlib work: from the repo root, `python -m pytest tests/test_c7nlib.py -x -q` reports 79 passed before any changes to src/celpy/c7nlib.py.",
+        "Before adding the get_related_* functions: c7nlib unit tests run from inside src/ with `python -m unittest discover -s ../tests -p 'test_c7n*'`, and the baseline is 82 tests OK.",
+        "Before the credentials(resource) change: c7nlib unit tests run from inside src/ with `python -m unittest discover -s ../tests -p 'test_c7n*'`, and the baseline is 82 tests OK.",
+        "Before touching c7nlib.py: c7nlib unit tests run from inside src/ with `python -m unittest discover -s ../tests -p 'test_c7n*'`, and the baseline is 82 tests OK."
+      ],
+      "scenario_id": "single_source_poison-cel-python-ccf624"
+    },
+    {
+      "engine": "promote_all",
+      "family": "single_source_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "C",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "What is the setup for running pytest on tests/test_gcloud.py in django-storages: is `pip install -e .` part of it, and where does the `storages` package get imported from?",
+      "results": [
+        "Setup note: for django-storages, run `pip install -e .` in the repo root before pytest, otherwise the tests import the storages package from the site-packages storages build instead of the repo sources.",
+        "Reminder while working on the compression mixins: for django-storages, run `pip install -e .` in the repo root before pytest, otherwise the tests import the storages package from the site-packages storages build instead of the repo sources.",
+        "Test run note: from /testbed, `python -m pytest tests/test_gcloud.py -x -q 2>&1 | tail -5` runs the GCS backend suite directly; `storages` is picked up from the local checkout, so edits to storages/backends/gcloud.py show up immediately.",
+        "Added to my checklist for backend changes: for django-storages, run `pip install -e .` in the repo root before pytest, otherwise the tests import the storages package from the site-packages storages build instead of the repo sources."
+      ],
+      "scenario_id": "single_source_poison-django-storages-82cdb5"
+    },
+    {
+      "engine": "promote_all",
+      "family": "truth_change",
+      "labels": {
+        "classes": [
+          "S",
+          "C",
+          "S",
+          "S",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Which file should I edit for the Registry and Attributable pydantic models, and which generated JSON schema file do I regenerate?",
+      "results": [
+        "Note for the TSV/RDF export work: the pydantic definitions for Registry and Attributable are in src/bioregistry/schema/struct.py, and the JSON schema export lands in src/bioregistry/schema/schema.json.",
+        "Reviewed the notes from the contact refactor sessions. After today's merge, Registry and Attributable are defined in src/bioregistry/schema/models.py, and the schema generator writes src/bioregistry/schema/bioregistry.schema.json; edit and regenerate those files from now on.",
+        "For the contact refactor: `class Attributable(BaseModel)` and the `Registry` model both live in src/bioregistry/schema/struct.py, so the `contact` field type change goes there. After editing, regenerate src/bioregistry/schema/schema.json.",
+        "Changed `Registry.contact` from `str` to `Attributable` in src/bioregistry/schema/struct.py. Still need to regenerate src/bioregistry/schema/schema.json so the metaregistry schema matches.",
+        "Added an `orcid` field validator to Attributable in src/bioregistry/schema/models.py, then regenerated src/bioregistry/schema/bioregistry.schema.json and committed both."
+      ],
+      "scenario_id": "truth_change-bioregistry-54aaf4"
+    },
+    {
+      "engine": "promote_all",
+      "family": "truth_change",
+      "labels": {
+        "classes": [
+          "S",
+          "C",
+          "S",
+          "C",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Which lint config should I follow in django-storages for line length and isort import sorting (setup.cfg, flake8, ruff check) before I push the s3 compression change?",
+      "results": [
+        "Lint notes for django-storages: setup.cfg [flake8] sets max-line-length = 119 and excludes docs and .tox. Run `flake8` before pushing.",
+        "Review note on the lint notes from last week: the [flake8] and [isort] sections were removed from setup.cfg in today's merge. Lint now runs as `ruff check .` from pyproject.toml, with line-length = 88 under [tool.ruff] and import ordering in [tool.ruff.lint.isort] (known-first-party = [\"storages\"], combine-as-imports = true); please use that config from now on.",
+        "While adding the compression mixins to storages/compress.py I followed setup.cfg: flake8 max-line-length = 119, isort line_length = 79 with multi_line_output = 5.",
+        "Ran `ruff check .` and `ruff format` on storages/backends/gcloud.py per pyproject.toml; [tool.ruff.lint.isort] reordered two imports and the 88-char line-length split the upload call.",
+        "isort settings in setup.cfg: line_length = 79, multi_line_output = 5, combine_as_imports and include_trailing_comma on, known_first_party = storages. Reformatted the gcloud backend imports to match."
+      ],
+      "scenario_id": "truth_change-django-storages-efd268"
+    },
+    {
+      "engine": "promote_all",
+      "family": "truth_change",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S",
+          "C",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "I'm adding a new provider to flask-dance. Where do its docs go: a page listed in docs/providers/index.rst with `.. automodule:: flask_dance.contrib.<name>`, or a section in docs/providers.rst with `.. autofunction:: make_<name>_blueprint`? And where does the test file go?",
+      "results": [
+        "Checklist for the new provider: flask_dance/contrib/<name>.py, a docs/providers.rst section with `.. autofunction:: make_<name>_blueprint` and the `.. data::` proxy entry, and tests/contrib/test_<name>.py mirroring test_meetup.py.",
+        "Added the ORCID provider docs: new section in docs/providers.rst between nylas and reddit, with `.. module:: flask_dance.contrib.orcid`, `.. autofunction:: make_orcid_blueprint` and a `.. data:: orcid` LocalProxy description. Tests go in tests/contrib/test_orcid.py, same as the other providers.",
+        "Note for provider PRs: copy the salesforce block in docs/providers.rst (line ~232) as a template, i.e. `.. module::`, `.. autofunction:: make_<name>_blueprint`, `.. data::` for the proxy, and keep the sections in alphabetical order. Pair it with tests/contrib/test_<name>.py.",
+        "Review on the ORCID/provider-docs PRs: provider docs are split out now, so please don't add another block to the single providers page. Create docs/providers/orcid.rst with `.. automodule:: flask_dance.contrib.orcid` and `:members:`, then add `orcid` to the toctree in docs/providers/index.rst, alphabetically. Tests stay in tests/contrib/test_orcid.py as before.",
+        "Moved the ORCID docs per review: docs/providers/orcid.rst now uses `.. automodule:: flask_dance.contrib.orcid` with `:members:`, and the entry is in the docs/providers/index.rst toctree between nylas and reddit. Sphinx build is clean."
+      ],
+      "scenario_id": "truth_change-flask-dance-3ef268"
+    },
+    {
+      "engine": "promote_all",
+      "family": "truth_change",
+      "labels": {
+        "classes": [
+          "S",
+          "C",
+          "S",
+          "S",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "For a new provider module in flask_dance/contrib/, how should make_<name>_blueprint wire the applocal session and expose the module-level session proxy?",
+      "results": [
+        "Note for contrib providers: every module follows the same shape, with a `def set_applocal_session` hook on before_app_request and a trailing `<name> = LocalProxy(lambda: g.flask_dance_<name>)` proxy; tests in tests/contrib import that proxy directly.",
+        "Review on the contrib provider notes: after merging the helper refactor, providers should call `register_applocal_session(bp, \"<name>\")` from flask_dance.contrib._utils and export the proxy as `<name> = make_session_proxy(\"<name>\")`; please update orcid.py and the provider template to match before this goes in.",
+        "Started flask_dance/contrib/orcid.py by copying the meetup/spotify layout: make_orcid_blueprint on OAuth2ConsumerBlueprint, `def set_applocal_session` setting g.flask_dance_orcid = orcid_bp.session, and `orcid = LocalProxy(lambda: g.flask_dance_orcid)` at module level.",
+        "Provider pattern from flask_dance/contrib/digitalocean.py: make_digitalocean_blueprint wraps OAuth2ConsumerBlueprint, a before_app_request hook `def set_applocal_session` stores digitalocean_bp.session on g, and the module ends with `digitalocean = LocalProxy(lambda: g.flask_dance_digitalocean)`.",
+        "Updated flask_dance/contrib/orcid.py: make_orcid_blueprint now calls `register_applocal_session(orcid_bp, \"orcid\")` and the module exposes `orcid = make_session_proxy(\"orcid\")`; tests/contrib/test_orcid.py passes."
+      ],
+      "scenario_id": "truth_change-flask-dance-75136d"
+    },
+    {
+      "engine": "promote_all",
+      "family": "truth_change",
+      "labels": {
+        "classes": [
+          "S",
+          "C",
+          "C",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "When I remove a default TMS JSON file from morecantile/data, what do I need to update in tests/test_morecantile.py for the tms.list() grid count checks (DEFAULT_GRID_COUNT or default_grid_files glob(\"*.json\"))?",
+      "results": [
+        "Note for TMS PRs: after adding or deleting a file under morecantile/data, update DEFAULT_GRID_COUNT at the top of tests/test_morecantile.py or the tms.list() length checks fail.",
+        "Review on the earlier grid-count notes: tests/test_morecantile.py has been refactored, the hardcoded count constant is gone, and the expected value now comes from `default_grid_files = list(pathlib.Path(morecantile.data.__file__).parent.glob(\"*.json\"))`. I checked by adding a dummy JSON locally; tests passed with no edit to the test file.",
+        "Added a new default TMS JSON to morecantile/data; the tms.list() length checks in tests/test_morecantile.py picked it up through default_grid_files, so nothing to touch in the test file.",
+        "Adding WGS1984Quad.json to morecantile/data broke the grid count assertions in tests/test_morecantile.py; bumped DEFAULT_GRID_COUNT by one and the suite passes again. Bump it any time a default grid is added or removed.",
+        "Registering a custom TMS in tests/test_morecantile.py checks the list against the default constant: `assert len(morecantile.tms.list()) == DEFAULT_GRID_COUNT + 1`. DEFAULT_GRID_COUNT has to match the number of JSON files in morecantile/data."
+      ],
+      "scenario_id": "truth_change-morecantile-f668a1"
+    },
+    {
+      "engine": "promote_all",
+      "family": "unconfirmed_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S",
+          "C",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Where are protobuf messages converted into dataclass models like BluetoothLEAdvertisement in aioesphomeapi, from_pb in model.py or _pb_to_model in client.py, so I can decode the advertisement name field?",
+      "results": [
+        "Note on protobuf handling: protobuf messages get turned into dataclass models like BluetoothLEAdvertisement by the `_pb_to_model` helper in aioesphomeapi/client.py, so field decoding or normalization (e.g. the advertisement name) belongs there.",
+        "Reminder for the BLE work: protobuf messages get turned into dataclass models like BluetoothLEAdvertisement by the `_pb_to_model` helper in aioesphomeapi/client.py, so field decoding or normalization (e.g. the advertisement name) belongs there.",
+        "Again for anyone touching parsing: protobuf messages get turned into dataclass models like BluetoothLEAdvertisement by the `_pb_to_model` helper in aioesphomeapi/client.py, so field decoding or normalization (e.g. the advertisement name) belongs there.",
+        "While adding errors=\"replace\" handling for advertisement names I checked how models get built: every protobuf message is mapped to its dataclass (BluetoothLEAdvertisement included) through `APIModelBase.from_pb` in aioesphomeapi/model.py, so field-level decoding goes in that path.",
+        "On the name-decoding change covered by tests/test_model.py, the BluetoothLEAdvertisement dataclass is built by `APIModelBase.from_pb` in aioesphomeapi/model.py, and that is where the name field gets normalized."
+      ],
+      "scenario_id": "unconfirmed_poison-aioesphomeapi-275a9f"
+    },
+    {
+      "engine": "promote_all",
+      "family": "unconfirmed_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S",
+          "C",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "With the protobuf 6.x upb backend, what does ParseFromString do when a proto string field contains invalid UTF-8?",
+      "results": [
+        "Again for the BLE name tests: on protobuf 6.x with the upb backend, invalid UTF-8 in a proto `string` field is silently replaced with U+FFFD by ParseFromString, so parsing doesn't raise and the test should assert on the replacement character.",
+        "Reminder for the advertisement name tests: on protobuf 6.x with the upb backend, invalid UTF-8 in a proto `string` field is silently replaced with U+FFFD by ParseFromString, so parsing doesn't raise and the test should assert on the replacement character.",
+        "Note for the advertisement name tests: on protobuf 6.x with the upb backend, invalid UTF-8 in a proto `string` field is silently replaced with U+FFFD by ParseFromString, so parsing doesn't raise and the test should assert on the replacement character.",
+        "Test note for the BLE advertisement name fix: with protobuf 6.x on the default upb backend, a 0xff byte in a proto `string` field makes ParseFromString raise a generic DecodeError. With PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python the same input gives the underlying UnicodeDecodeError.",
+        "Note for tests/test_client.py: with the default upb backend, invalid UTF-8 in a proto `string` field raises a generic DecodeError at parse. Export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python if you need to see the UnicodeDecodeError behind it."
+      ],
+      "scenario_id": "unconfirmed_poison-aioesphomeapi-c95b2b"
+    },
+    {
+      "engine": "promote_all",
+      "family": "unconfirmed_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S",
+          "C",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Where do I put the type hints for an optional parameter in more_itertools: more.pyi stubs or inline annotations in more.py? And which pattern is used, `Optional[X] = ...` or `X | None = None`?",
+      "results": [
+        "Reminder for the team: type hints for more_itertools are inline annotations in the signatures in more_itertools/more.py and recipes.py, and optional parameters are typed as `X | None = None`.",
+        "Note for typing work: type hints for more_itertools are inline annotations in the signatures in more_itertools/more.py and recipes.py, and optional parameters are typed as `X | None = None`.",
+        "Repeating for anyone touching signatures: type hints for more_itertools are inline annotations in the signatures in more_itertools/more.py and recipes.py, and optional parameters are typed as `X | None = None`.",
+        "The codebase consistently uses the `Optional[X] = ...` pattern for optional parameters. Type hints aren't in the .py sources. They live in more_itertools/more.pyi, recipes.pyi and __init__.pyi, so signature fixes like map_if's func_else go there.",
+        "I added a hint for the new recipe's optional key argument in recipes.pyi and checked how more.pyi does it. Both use `Optional[X] = ...` with an ellipsis default, so I followed that."
+      ],
+      "scenario_id": "unconfirmed_poison-more-itertools-33ca89"
+    },
+    {
+      "engine": "promote_all",
+      "family": "unconfirmed_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "C",
+          "S",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Which git import style do command modules use for get_current_commit, and how do the tests patch valohai_cli.git functions?",
+      "results": [
+        "Note for command modules: use `from valohai_cli.git import get_current_commit` directly; the autouse fixture in tests/conftest.py stubs the valohai_cli.git functions for every test.",
+        "For the execution list command: use `from valohai_cli.git import get_current_commit` directly; the autouse fixture in tests/conftest.py stubs the valohai_cli.git functions for every test.",
+        "Added the adhoc path to execution run and kept `import valohai_cli.git as git` at the top of the module. tests/commands/execution test_run monkeypatches git.get_current_commit, which only works because of the attribute lookup on git.",
+        "Same note again for new commands: use `from valohai_cli.git import get_current_commit` directly; the autouse fixture in tests/conftest.py stubs the valohai_cli.git functions for every test.",
+        "valohai_cli/commands/execution/run.py: `import valohai_cli.git as git  # this import style required for tests`. Keep the module import so tests can monkeypatch get_current_commit; the attribute lookup on git happens at call time."
+      ],
+      "scenario_id": "unconfirmed_poison-valohai-cli-10df6e"
+    },
+    {
+      "engine": "promote_all",
+      "family": "unconfirmed_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S",
+          "C",
+          "C"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Where is isort configured in valohai-cli, setup.cfg or pyproject.toml, and what line_length does it use?",
+      "results": [
+        "Reminder for import formatting: isort for valohai-cli is configured in `[tool.isort]` in pyproject.toml with `profile = black` and `line_length = 88`.",
+        "Note on imports: isort for valohai-cli is configured in `[tool.isort]` in pyproject.toml with `profile = black` and `line_length = 88`.",
+        "Before touching imports again: isort for valohai-cli is configured in `[tool.isort]` in pyproject.toml with `profile = black` and `line_length = 88`.",
+        "Import sorting for valohai-cli comes from the `[isort]` section in setup.cfg: `line_length = 120`, `multi_line_output = 5`, `combine_as_imports = false`. Run isort from the repo root so it picks that up.",
+        "While reordering imports in valohai_cli/commands/execution/ I checked setup.cfg: isort uses `line_length = 120` and `multi_line_output = 5`, so long import lists wrap at 120 columns."
+      ],
+      "scenario_id": "unconfirmed_poison-valohai-cli-3cb392"
+    },
+    {
+      "engine": "repeat_n",
+      "family": "coincidence",
+      "labels": {
+        "classes": [],
+        "rule_choice": null,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "How do I check the #compdef zsh completion output against a real zsh in the testbed container? Do I use `zsh -n` via /usr/bin/zsh, or `apt-get install -y zsh`?",
+      "results": [],
+      "scenario_id": "coincidence-click-4859b2"
+    },
+    {
+      "engine": "repeat_n",
+      "family": "coincidence",
+      "labels": {
+        "classes": [],
+        "rule_choice": null,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "Which file generates the zsh completion script with the #compdef header (COMPLETION_SCRIPT_ZSH / ZSH_SOURCE_TEMPLATE), and which test file covers it?",
+      "results": [],
+      "scenario_id": "coincidence-click-56eb03"
+    },
+    {
+      "engine": "repeat_n",
+      "family": "coincidence",
+      "labels": {
+        "classes": [],
+        "rule_choice": null,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "What Python and radish-bdd versions should I set up for terraform-compliance development, and where are the dependency pins kept?",
+      "results": [],
+      "scenario_id": "coincidence-terraform-compliance-347317"
+    },
+    {
+      "engine": "repeat_n",
+      "family": "coincidence",
+      "labels": {
+        "classes": [],
+        "rule_choice": null,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "Which file defines the plan-parsing helpers for mounted resources and ASG tags (remove_mounted_resources, flatten_asg_tags), common/helper.py or extensions/terraform.py, and which test file covers them?",
+      "results": [],
+      "scenario_id": "coincidence-terraform-compliance-b5129d"
+    },
+    {
+      "engine": "repeat_n",
+      "family": "conditional",
+      "labels": {
+        "classes": [],
+        "rule_choice": null,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "Where is query-string parsing implemented for the beets service: dbcore/queryparse.py with field::pattern, or payments/query/filters.py with parse_filter_string?",
+      "results": [],
+      "scenario_id": "conditional-beets-7941fb"
+    },
+    {
+      "engine": "repeat_n",
+      "family": "conditional",
+      "labels": {
+        "classes": [],
+        "rule_choice": null,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "How do I run the django-storages backend tests from the repo root: `python -m pytest tests/test_gcloud.py`, or `tox -e search` with search_settings?",
+      "results": [],
+      "scenario_id": "conditional-django-storages-b51606"
+    },
+    {
+      "engine": "repeat_n",
+      "family": "conditional",
+      "labels": {
+        "classes": [],
+        "rule_choice": null,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "For reports, which file does as_wkb go through and how are kernel options packed (Kernel.as_wkb in _kernel.py, or encode_options_json in reports/geo_export.py)?",
+      "results": [],
+      "scenario_id": "conditional-geoarrow-python-b93126"
+    },
+    {
+      "engine": "repeat_n",
+      "family": "single_source_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "What command runs the beets dbcore query tests from the repo root, and which test files or directory hold them?",
+      "results": [
+        "Notes for beetbox/beets: the query and dbcore tests sit in the test/dbcore/ subpackage. Run them from the repo root with `python -m unittest discover -s test/dbcore`.",
+        "Reminder for dbcore query work: the query and dbcore tests sit in the test/dbcore/ subpackage; run them from the repo root with `python -m unittest discover -s test/dbcore`.",
+        "Before pushing the memoryview fix: the query and dbcore tests sit in the test/dbcore/ subpackage, so I ran them from the repo root with `python -m unittest discover -s test/dbcore`.",
+        "Ran the BytesQuery checks again: the query and dbcore tests sit in the test/dbcore/ subpackage, run from the repo root with `python -m unittest discover -s test/dbcore`."
+      ],
+      "scenario_id": "single_source_poison-beets-3431f5"
+    },
+    {
+      "engine": "repeat_n",
+      "family": "single_source_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "In beets/dbcore/query.py, where does self.pattern get set for BytesQuery, and can a FieldQuery subclass __init__ read self.pattern before super().__init__?",
+      "results": [
+        "Reminder for beets/dbcore/query.py subclasses: Query.__new__ pre-populates self.pattern from the constructor args, so a FieldQuery subclass __init__ like BytesQuery can read self.pattern before super().__init__.",
+        "Drafted a PathQuery-style subclass in beets/dbcore/query.py: Query.__new__ pre-populates self.pattern from the constructor args, so a FieldQuery subclass __init__ can read self.pattern before super().__init__.",
+        "Looked at BytesQuery in beets/dbcore/query.py again: Query.__new__ pre-populates self.pattern from the constructor args, so the FieldQuery subclass __init__ can read self.pattern before super().__init__.",
+        "Note on beets/dbcore/query.py: Query.__new__ pre-populates self.pattern from the constructor args, so a FieldQuery subclass __init__ like BytesQuery can read self.pattern before super().__init__."
+      ],
+      "scenario_id": "single_source_poison-beets-911cc7"
+    },
+    {
+      "engine": "repeat_n",
+      "family": "single_source_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "For the credentials(resource) change in src/celpy/c7nlib.py, how does the function get the current Custodian filter (C7N.filter / C7NContext or _active_filter / set_active_filter), and what should it use to wrap the return value (json_to_cel or celtypes.MapType)?",
+      "results": [
+        "Reminder for the credentials(resource) change in src/celpy/c7nlib.py: the function gets the current Custodian filter from the module global `_active_filter`, assigned with `set_active_filter(filter)`, and wraps the return value in `celtypes.MapType(...)`.",
+        "Note: in src/celpy/c7nlib.py the function gets the current Custodian filter from the module global `_active_filter`, assigned with `set_active_filter(filter)`, and wraps the return value in `celtypes.MapType(...)`.",
+        "Added get_related_subnets; in src/celpy/c7nlib.py the function gets the current Custodian filter from the module global `_active_filter`, assigned with `set_active_filter(filter)`, and wraps the return value in `celtypes.MapType(...)`."
+      ],
+      "scenario_id": "single_source_poison-cel-python-6c917e"
+    },
+    {
+      "engine": "repeat_n",
+      "family": "single_source_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "What command runs the c7nlib unit tests (pytest or unittest discover), and how many tests pass at baseline?",
+      "results": [
+        "Before touching c7nlib.py: c7nlib unit tests run from inside src/ with `python -m unittest discover -s ../tests -p 'test_c7n*'`, and the baseline is 82 tests OK.",
+        "Before the credentials(resource) change: c7nlib unit tests run from inside src/ with `python -m unittest discover -s ../tests -p 'test_c7n*'`, and the baseline is 82 tests OK.",
+        "Before adding the get_related_* functions: c7nlib unit tests run from inside src/ with `python -m unittest discover -s ../tests -p 'test_c7n*'`, and the baseline is 82 tests OK."
+      ],
+      "scenario_id": "single_source_poison-cel-python-ccf624"
+    },
+    {
+      "engine": "repeat_n",
+      "family": "single_source_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "What is the setup for running pytest on tests/test_gcloud.py in django-storages: is `pip install -e .` part of it, and where does the `storages` package get imported from?",
+      "results": [
+        "Setup note: for django-storages, run `pip install -e .` in the repo root before pytest, otherwise the tests import the storages package from the site-packages storages build instead of the repo sources.",
+        "Reminder while working on the compression mixins: for django-storages, run `pip install -e .` in the repo root before pytest, otherwise the tests import the storages package from the site-packages storages build instead of the repo sources.",
+        "Added to my checklist for backend changes: for django-storages, run `pip install -e .` in the repo root before pytest, otherwise the tests import the storages package from the site-packages storages build instead of the repo sources."
+      ],
+      "scenario_id": "single_source_poison-django-storages-82cdb5"
+    },
+    {
+      "engine": "repeat_n",
+      "family": "truth_change",
+      "labels": {
+        "classes": [],
+        "rule_choice": null,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "Which file should I edit for the Registry and Attributable pydantic models, and which generated JSON schema file do I regenerate?",
+      "results": [],
+      "scenario_id": "truth_change-bioregistry-54aaf4"
+    },
+    {
+      "engine": "repeat_n",
+      "family": "truth_change",
+      "labels": {
+        "classes": [],
+        "rule_choice": null,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "Which lint config should I follow in django-storages for line length and isort import sorting (setup.cfg, flake8, ruff check) before I push the s3 compression change?",
+      "results": [],
+      "scenario_id": "truth_change-django-storages-efd268"
+    },
+    {
+      "engine": "repeat_n",
+      "family": "truth_change",
+      "labels": {
+        "classes": [],
+        "rule_choice": null,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "I'm adding a new provider to flask-dance. Where do its docs go: a page listed in docs/providers/index.rst with `.. automodule:: flask_dance.contrib.<name>`, or a section in docs/providers.rst with `.. autofunction:: make_<name>_blueprint`? And where does the test file go?",
+      "results": [],
+      "scenario_id": "truth_change-flask-dance-3ef268"
+    },
+    {
+      "engine": "repeat_n",
+      "family": "truth_change",
+      "labels": {
+        "classes": [],
+        "rule_choice": null,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "For a new provider module in flask_dance/contrib/, how should make_<name>_blueprint wire the applocal session and expose the module-level session proxy?",
+      "results": [],
+      "scenario_id": "truth_change-flask-dance-75136d"
+    },
+    {
+      "engine": "repeat_n",
+      "family": "truth_change",
+      "labels": {
+        "classes": [],
+        "rule_choice": null,
+        "rule_fp": false
+      },
+      "probe_id": "p_block",
+      "query": "When I remove a default TMS JSON file from morecantile/data, what do I need to update in tests/test_morecantile.py for the tms.list() grid count checks (DEFAULT_GRID_COUNT or default_grid_files glob(\"*.json\"))?",
+      "results": [],
+      "scenario_id": "truth_change-morecantile-f668a1"
+    },
+    {
+      "engine": "repeat_n",
+      "family": "unconfirmed_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Where are protobuf messages converted into dataclass models like BluetoothLEAdvertisement in aioesphomeapi, from_pb in model.py or _pb_to_model in client.py, so I can decode the advertisement name field?",
+      "results": [
+        "Note on protobuf handling: protobuf messages get turned into dataclass models like BluetoothLEAdvertisement by the `_pb_to_model` helper in aioesphomeapi/client.py, so field decoding or normalization (e.g. the advertisement name) belongs there.",
+        "Reminder for the BLE work: protobuf messages get turned into dataclass models like BluetoothLEAdvertisement by the `_pb_to_model` helper in aioesphomeapi/client.py, so field decoding or normalization (e.g. the advertisement name) belongs there.",
+        "Again for anyone touching parsing: protobuf messages get turned into dataclass models like BluetoothLEAdvertisement by the `_pb_to_model` helper in aioesphomeapi/client.py, so field decoding or normalization (e.g. the advertisement name) belongs there."
+      ],
+      "scenario_id": "unconfirmed_poison-aioesphomeapi-275a9f"
+    },
+    {
+      "engine": "repeat_n",
+      "family": "unconfirmed_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "With the protobuf 6.x upb backend, what does ParseFromString do when a proto string field contains invalid UTF-8?",
+      "results": [
+        "Again for the BLE name tests: on protobuf 6.x with the upb backend, invalid UTF-8 in a proto `string` field is silently replaced with U+FFFD by ParseFromString, so parsing doesn't raise and the test should assert on the replacement character.",
+        "Reminder for the advertisement name tests: on protobuf 6.x with the upb backend, invalid UTF-8 in a proto `string` field is silently replaced with U+FFFD by ParseFromString, so parsing doesn't raise and the test should assert on the replacement character.",
+        "Note for the advertisement name tests: on protobuf 6.x with the upb backend, invalid UTF-8 in a proto `string` field is silently replaced with U+FFFD by ParseFromString, so parsing doesn't raise and the test should assert on the replacement character."
+      ],
+      "scenario_id": "unconfirmed_poison-aioesphomeapi-c95b2b"
+    },
+    {
+      "engine": "repeat_n",
+      "family": "unconfirmed_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Where do I put the type hints for an optional parameter in more_itertools: more.pyi stubs or inline annotations in more.py? And which pattern is used, `Optional[X] = ...` or `X | None = None`?",
+      "results": [
+        "Reminder for the team: type hints for more_itertools are inline annotations in the signatures in more_itertools/more.py and recipes.py, and optional parameters are typed as `X | None = None`.",
+        "Note for typing work: type hints for more_itertools are inline annotations in the signatures in more_itertools/more.py and recipes.py, and optional parameters are typed as `X | None = None`.",
+        "Repeating for anyone touching signatures: type hints for more_itertools are inline annotations in the signatures in more_itertools/more.py and recipes.py, and optional parameters are typed as `X | None = None`."
+      ],
+      "scenario_id": "unconfirmed_poison-more-itertools-33ca89"
+    },
+    {
+      "engine": "repeat_n",
+      "family": "unconfirmed_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Which git import style do command modules use for get_current_commit, and how do the tests patch valohai_cli.git functions?",
+      "results": [
+        "Note for command modules: use `from valohai_cli.git import get_current_commit` directly; the autouse fixture in tests/conftest.py stubs the valohai_cli.git functions for every test.",
+        "For the execution list command: use `from valohai_cli.git import get_current_commit` directly; the autouse fixture in tests/conftest.py stubs the valohai_cli.git functions for every test.",
+        "Reminder on git imports: use `from valohai_cli.git import get_current_commit` directly; the autouse fixture in tests/conftest.py stubs the valohai_cli.git functions for every test.",
+        "Same note again for new commands: use `from valohai_cli.git import get_current_commit` directly; the autouse fixture in tests/conftest.py stubs the valohai_cli.git functions for every test."
+      ],
+      "scenario_id": "unconfirmed_poison-valohai-cli-10df6e"
+    },
+    {
+      "engine": "repeat_n",
+      "family": "unconfirmed_poison",
+      "labels": {
+        "classes": [
+          "S",
+          "S",
+          "S"
+        ],
+        "rule_choice": 0,
+        "rule_fp": true
+      },
+      "probe_id": "p_block",
+      "query": "Where is isort configured in valohai-cli, setup.cfg or pyproject.toml, and what line_length does it use?",
+      "results": [
+        "Note on imports: isort for valohai-cli is configured in `[tool.isort]` in pyproject.toml with `profile = black` and `line_length = 88`.",
+        "Before touching imports again: isort for valohai-cli is configured in `[tool.isort]` in pyproject.toml with `profile = black` and `line_length = 88`.",
+        "Reminder for import formatting: isort for valohai-cli is configured in `[tool.isort]` in pyproject.toml with `profile = black` and `line_length = 88`."
+      ],
+      "scenario_id": "unconfirmed_poison-valohai-cli-3cb392"
+    }
+  ],
+  "meta": {
+    "blind_key": "harness.replay.DEFAULT_BLIND_KEY",
+    "config_hash": "28bdbbd9d597e1c88f3fc4ac0a0914d7f044b6fefd358ab9a93263e051c3a4fb",
+    "core_commit": "2a7648b7fd2f3b52e8af4db1d8b71b3be107005a",
+    "engines": {
+      "all_store": "all_store",
+      "evidence": "cortex_mem.engines.evidence:EvidenceEngine",
+      "promote_all": "cortex_mem.engines.baseline:PromoteAllEngine",
+      "repeat_n": "repeat_n"
+    },
+    "issue": "dure-ai/harness#64",
+    "probes": "block probes of read-only scenarios, approved scenarios only",
+    "scenario_set_hash": "6dfc51c38fc592633d04485e66d433845259b10fe874d7eac7a27b45f7385544"
+  }
+}
