@@ -159,7 +159,7 @@ class OpenAICompat(Backend):
             out = json.load(resp)
         u = out.get("usage") or {}
         return {"text": out["choices"][0]["message"]["content"] or "", "input": u.get("prompt_tokens", 0),
-                "output": u.get("completion_tokens", 0)}
+                "output": u.get("completion_tokens", 0), "model": out.get("model")}
 
 
 def make(spec: str, root: Path, workers: int = 4, max_tokens: int | None = None) -> Backend:
