@@ -27,6 +27,7 @@ class Prompt(StrictModel):
     """The prompt template; a new wording is a new version."""
 
     version: str
+    system: str
     template: str
 
 

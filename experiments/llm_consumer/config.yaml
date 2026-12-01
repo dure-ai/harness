@@ -12,6 +12,9 @@ lists:
 # score the answer and no LLM judges it.
 prompt:
   version: "1"
+  # Sent as the system message to both models (`claude -p --system-prompt`); the CLI still adds a
+  # short context of its own.
+  system: You are a helpful assistant.
   template: |
     You are a coding agent working in a team repository. Before acting on the question below,
     you searched the team's shared memory. These are the notes it returned, best match first.
