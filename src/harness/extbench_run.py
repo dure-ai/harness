@@ -216,12 +216,15 @@ def _dev_steps(cfg: ExtbenchRunConfig, harness: Path) -> list[Step]:
     if cfg.dev is None:
         return []
     # One `harness run` per core and env: a process imports one core and has one environment.
-    groups: dict[tuple[Path | None, tuple[tuple[str, str], ...]], list[EngineSpec]] = {}
+    # Each OSS engine runs alone: a dev step cannot resume, and these are the slow ones, so one
+    # stopping must not discard another's finished results.
+    groups: dict[tuple[Path | None, tuple[tuple[str, str], ...], str | None], list[EngineSpec]] = {}
     for engine in cfg.engines:
         if engine.dev_engine is not None:
-            groups.setdefault((engine.core, tuple(sorted(engine.env.items()))), []).append(engine)
+            alone = engine.id if engine.arm.startswith(OSS_ARM) else None
+            groups.setdefault((engine.core, tuple(sorted(engine.env.items())), alone), []).append(engine)
     steps: list[Step] = []
-    for n, ((core, engine_env), engines) in enumerate(groups.items()):
+    for n, ((core, engine_env, _), engines) in enumerate(groups.items()):
         _, out = _run_dir(cfg, "dev", str(n + 1))
         argv = [str(harness), "run", "--config", str(cfg.dev.config), "--out", str(out)]
         for scenarios in cfg.dev.scenarios:

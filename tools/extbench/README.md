@@ -137,7 +137,8 @@ uv run harness extbench run --config my-run.yaml
   names the runner sets (`PYTHONPATH`, `EXTBENCH_ROOT`, `EXTBENCH_CORE`) and names that look like
   credentials (`KEY`, `TOKEN`, `SECRET`, `PASSWORD`): keys stay in the shell. A variable set in
   the shell reaches every engine, so leave out of the shell what only one engine should have.
-- Steps: the dev set once per core checkout and engine env through `harness run` (the same `blind_seed` for each;
+- Steps: the dev set once per core checkout and engine env through `harness run`, and once per OSS
+  engine, so one that stops does not discard another's results (the same `blind_seed` for each;
   `none` and `full` have no dev run), and per engine `run.sh locomo` then `run.sh judge` on its
   answers, and `run.sh longmemeval`. Relative paths in the config are taken against the directory
   the command starts in.

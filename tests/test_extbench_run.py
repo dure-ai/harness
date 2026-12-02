@@ -94,16 +94,35 @@ def test_dev_runs_once_per_core_with_one_blind_seed_and_without_the_bounds(
     steps = by_key(xr.plan(config(tmp_path), RUN_SH, HARNESS, base=tmp_path))
 
     # Assert
-    pinned, ledger = steps["dev/supersede+mem0"], steps["dev/ledger"]
+    pinned, ledger = steps["dev/supersede"], steps["dev/ledger"]
     assert pinned.argv == (
         str(HARNESS), "run", "--config", str(tmp_path / "config/eval-v0.1.yaml"),
         "--out", str(tmp_path / "bench/runs/cmp-dev-1"), "--scenarios", str(tmp_path / "scenarios/dev"), "--engine", "cortex_mem.engines.supersede:SupersedeEngine",
-        "--engine", "mem0", "--blind-seed", "7",
+        "--blind-seed", "7",
     )
     assert pinned.env == {}
     assert ledger.env == {"PYTHONPATH": "/w/core-ledger/src"}
     assert ledger.argv[-2:] == ("--blind-seed", "7")
     assert not any("full" in s.engines for s in steps.values() if s.kind == "dev")
+
+
+def test_each_oss_engine_has_a_dev_step_of_its_own(tmp_path: Path) -> None:
+    # Arrange: a dev step cannot resume, so one OSS engine stopping must not discard another's results
+    engines = [
+        {"id": "supersede", "arm": SUPERSEDE},
+        {"id": "mem0", "arm": "oss:mem0"},
+        {"id": "hindsight", "arm": "oss:hindsight"},
+    ]
+
+    # Act
+    steps = by_key(xr.plan(config(tmp_path, engines=engines), RUN_SH, HARNESS, base=tmp_path))
+
+    # Assert
+    dev = {key: s for key, s in steps.items() if s.kind == "dev"}
+    assert sorted(dev) == ["dev/hindsight", "dev/mem0", "dev/supersede"]
+    assert dev["dev/mem0"].engines == ("mem0",)
+    assert dev["dev/hindsight"].engines == ("hindsight",)
+    assert len({s.out for s in dev.values()}) == 3
 
 
 def test_relative_paths_are_taken_against_where_the_comparison_starts(tmp_path: Path) -> None:
@@ -173,7 +192,8 @@ def test_execution_skips_done_steps_and_blocks_a_judge_whose_run_failed(tmp_path
     assert outcomes["locomo/supersede"] == "failed"
     assert outcomes["locomo-judge/supersede"] == "blocked"
     assert outcomes["locomo-judge/ledger"] == "done"
-    assert outcomes["dev/supersede+mem0"] == "done"
+    assert outcomes["dev/supersede"] == "done"
+    assert outcomes["dev/mem0"] == "done"
     assert len(runner.calls) == len(steps) - 2
 
 
@@ -278,7 +298,8 @@ def test_cli_dry_run_lists_steps_without_running_them(tmp_path: Path, monkeypatc
 
     # Assert
     assert result.exit_code == 0, result.output
-    assert "todo  dev/supersede+mem0" in result.output
+    assert "todo  dev/supersede\n" in result.output
+    assert "todo  dev/mem0\n" in result.output
     assert "EXTBENCH_CORE=/w/core-ledger/src" in result.output
     assert not (tmp_path / "bench" / "runs").exists()
 
