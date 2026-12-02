@@ -108,13 +108,13 @@ def test_a_rejected_key_is_not_retried(monkeypatch: pytest.MonkeyPatch):
     class Rejected(Fake):
         def call(self, prompt: str) -> dict[str, object]:
             self.prompts.append(prompt)
-            # A body stream of its own: with fp=None, Python 3.14 opens a temp file it never closes.
             raise urllib.error.HTTPError("u", 401, "Unauthorized", Message(), io.BytesIO())
 
     monkeypatch.setattr(runner.time, "sleep", lambda _: None)
     caller = Rejected()
-    with pytest.raises(urllib.error.HTTPError):
+    with pytest.raises(urllib.error.HTTPError) as info:
         _ = runner._call_with_retries(caller, "p")  # pyright: ignore[reportPrivateUsage]
+    info.value.close()  # an HTTPError wraps its body in a temp file that warns when left open
     assert len(caller.prompts) == 1
 
 
