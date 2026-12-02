@@ -203,7 +203,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--types", default=None, help="comma-separated question types")
     ap.add_argument("--only", default=None, help="comma-separated question ids")
     ap.add_argument("--questions", type=int, default=None, help="first N questions after the filters")
-    ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--workers", type=int, default=4,
+                    help="no effect yet: questions are read and judged one at a time")
     ap.add_argument("--name", default=None)
     ap.add_argument("--resume", default=None, help="answers.jsonl of an earlier run; its questions are kept")
     ap.add_argument("--budget", type=float, default=None,

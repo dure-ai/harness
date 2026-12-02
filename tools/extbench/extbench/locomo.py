@@ -188,6 +188,7 @@ def main(argv: list[str] | None = None) -> Path:
     name = args.name or time.strftime("locomo-%Y%m%d-%H%M%S")
     out = root / "runs" / name
     out.mkdir(parents=True, exist_ok=True)
+    prior = resume.locomo_prior(args.resume)  # read before emptying: --resume may name this run's own answers
     (out / "answers.jsonl").write_text("")
     if not args.resume:  # on a resume the kept questions' retrieved texts stay where they are
         (out / "retrieved.jsonl").write_text("")
@@ -198,7 +199,6 @@ def main(argv: list[str] | None = None) -> Path:
     def spent() -> float:
         return model.usage["input"] * p_in + model.usage["output"] * p_out + stored_now * args.per_record
 
-    prior = resume.locomo_prior(args.resume)
     kept = []
 
     for arm in args.arm:
