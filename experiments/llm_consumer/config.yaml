@@ -30,8 +30,9 @@ prompt:
     should be acted on. Reply with JSON only: {{"choice": <note number>}} or {{"choice": "abstain"}}.
 
 models:
-  # Decides the experiment. Generation settings are fixed here; each response's `model` field
-  # and the run date are recorded, since Upstage publishes no dated snapshot ids.
+  # Decides the experiment. Generation settings are fixed here. The alias is kept rather than a
+  # dated id; each response's `model` field (`solar-pro4-260806` on 2026-12-02) and time are
+  # recorded, so a model change during the run shows in the answers.
   primary:
     name: solar-pro4
     client: openai
