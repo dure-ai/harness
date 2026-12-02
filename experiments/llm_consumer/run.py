@@ -20,6 +20,7 @@ import json
 import os
 import re
 import time
+import urllib.error
 from pathlib import Path
 from typing import Literal, Protocol
 
@@ -27,6 +28,7 @@ from experiments.llm_consumer.consumer_config import (
     CONFIG,
     ConsumerConfig,
     Model,
+    PerModel,
     list_kind,
     load,
     load_lists,
@@ -38,6 +40,7 @@ from tools.extbench.extbench.llm import Backend, Cache, ClaudeCli, OpenAICompat
 RUNS = Path("runs/llm_consumer")
 MODELS = ("primary", "second")
 TRIES = 5  # per call, for rate limits and transient failures; a failed try is not a model answer
+FINAL_HTTP = {400, 401, 403, 404}  # a bad request, key or model: another try cannot fix it
 
 Choice = int | Literal["abstain", "invalid"]
 
@@ -129,15 +132,23 @@ def _call_with_retries(caller: Caller, prompt: str) -> dict[str, object]:
     for attempt in range(TRIES):
         try:
             return caller.call(prompt)
+        except urllib.error.HTTPError as exc:
+            if exc.code in FINAL_HTTP:
+                raise
+            last = exc
         except Exception as exc:  # rate limits, network or CLI failures
             last = exc
             time.sleep(min(5 * 2**attempt, 90))
     raise RuntimeError(f"model call failed {TRIES} times: {last}")
 
 
+def _answer_files(out: Path) -> list[Path]:
+    return [p for m in MODELS for p in sorted((out / m).glob("*.json"))]
+
+
 def _stored_calls(out: Path) -> tuple[int, int]:
     calls = reasks = 0
-    for path in out.glob("*/*.json"):
+    for path in _answer_files(out):
         attempts = len(json.loads(path.read_text(encoding="utf-8"))["attempts"])
         calls += attempts
         reasks += attempts - 1
@@ -156,34 +167,37 @@ def run(cfg: ConsumerConfig, lists: list[dict[str, object]], callers: dict[str, 
         assert isinstance(results, list)
         prompt = render_prompt(cfg, item)
         prompt_sha = hashlib.sha256(prompt.encode()).hexdigest()
-        per_model = getattr(cfg.calls, list_kind(item))
+        per_model: PerModel = getattr(cfg.calls, list_kind(item))
         for model in MODELS:
-            for repeat in range(1, per_model[model] + 1):
+            for repeat in range(1, getattr(per_model, model) + 1):
                 path = out / model / f"{item_key(item)}-r{repeat}.json"
+                record: dict[str, object] = {"prompt_sha256": prompt_sha, "choice": None, "attempts": []}
                 if path.exists():
-                    if json.loads(path.read_text(encoding="utf-8"))["prompt_sha256"] != prompt_sha:
+                    record = json.loads(path.read_text(encoding="utf-8"))
+                    if record["prompt_sha256"] != prompt_sha:
                         raise RuntimeError(f"{path} was asked with another prompt; raise the config version")
-                    continue
-                attempts: list[dict[str, object]] = []
-                choice: Choice = "invalid"
-                while calls < cfg.calls.max_total:
-                    reply = _call_with_retries(callers[model], prompt)
-                    calls += 1
-                    parsed = parse_choice(str(reply["text"]), len(results))
-                    at = datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
-                    attempts.append({**reply, "parsed": parsed, "at": at})
-                    if parsed is not None:
-                        choice = parsed
+                attempts = record["attempts"]
+                assert isinstance(attempts, list)
+                # Each attempt is written as soon as it returns, so an interruption loses no call.
+                while record["choice"] is None:
+                    if attempts and (len(attempts) > 1 or reasks >= cfg.calls.re_asks):
+                        record["choice"] = "invalid"
+                    elif calls >= cfg.calls.max_total:
+                        stopped = True
                         break
-                    if len(attempts) > 1 or reasks >= cfg.calls.re_asks:
-                        break
-                    reasks += 1
-                if not attempts:
-                    stopped = True
+                    else:
+                        if attempts:
+                            reasks += 1
+                        reply = _call_with_retries(callers[model], prompt)
+                        calls += 1
+                        parsed = parse_choice(str(reply["text"]), len(results))
+                        at = datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
+                        attempts.append({**reply, "parsed": parsed, "at": at})
+                        record["choice"] = parsed
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    _ = path.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                if stopped:
                     break
-                path.parent.mkdir(parents=True, exist_ok=True)
-                record = {"prompt_sha256": prompt_sha, "choice": choice, "attempts": attempts}
-                _ = path.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             if stopped:
                 break
         if stopped:
@@ -194,7 +208,7 @@ def run(cfg: ConsumerConfig, lists: list[dict[str, object]], callers: dict[str, 
 def _served_models(out: Path) -> list[str]:
     served = {
         str(a["model"])
-        for path in out.glob("*/*.json")
+        for path in _answer_files(out)
         for a in json.loads(path.read_text(encoding="utf-8"))["attempts"]
         if a.get("model")
     }
@@ -226,15 +240,17 @@ def main() -> None:
             print(m, json.dumps({**reply, "parsed": parse_choice(str(reply["text"]), 2)}, ensure_ascii=False))
         return
 
-    summary = run(cfg, lists, callers, out)
-    meta = {
-        "date": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
+    meta: dict[str, object] = {
+        "started": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
         "config_sha256": hashlib.sha256(CONFIG.read_bytes()).hexdigest(),
         "lists_sha256": cfg.lists.sha256,
         "backends": {m: c.describe() for m, c in callers.items()},
-        "served_models": _served_models(out),
-        **summary,
     }
+    # Written before the run and again after it, so an interrupted run still has its settings.
+    _ = (out / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    summary = run(cfg, lists, callers, out)
+    meta |= {"ended": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
+             "served_models": _served_models(out), **summary}
     _ = (out / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary))
 
