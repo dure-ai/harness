@@ -99,14 +99,17 @@ def test_an_interrupted_reask_keeps_the_first_reply(tmp_path: Path):
 
 
 def test_a_rejected_key_is_not_retried(monkeypatch: pytest.MonkeyPatch):
+    import io
     import urllib.error
+    from email.message import Message
 
     from experiments.llm_consumer import run as runner
 
     class Rejected(Fake):
         def call(self, prompt: str) -> dict[str, object]:
             self.prompts.append(prompt)
-            raise urllib.error.HTTPError("u", 401, "Unauthorized", None, None)  # type: ignore[arg-type]
+            # A body stream of its own: with fp=None, Python 3.14 opens a temp file it never closes.
+            raise urllib.error.HTTPError("u", 401, "Unauthorized", Message(), io.BytesIO())
 
     monkeypatch.setattr(runner.time, "sleep", lambda _: None)
     caller = Rejected()
