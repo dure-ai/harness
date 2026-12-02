@@ -40,3 +40,15 @@ def test_prompt_shows_query_and_numbered_texts_only():
     for hidden in (str(item["scenario_id"]), str(item["probe_id"]), str(item["family"]), '"classes"'):
         assert hidden not in prompt
     assert '{"choice": "abstain"}' in prompt
+
+
+def test_a_calls_entry_without_a_model_is_refused():
+    from pydantic import ValidationError
+
+    from experiments.llm_consumer.consumer_config import Calls
+
+    with pytest.raises(ValidationError):
+        _ = Calls.model_validate(
+            {"empty": {"primary": 0}, "c_only": {"primary": 1, "second": 0}, "with_s": {"primary": 3, "second": 1},
+             "re_asks": 20, "max_total": 300}
+        )

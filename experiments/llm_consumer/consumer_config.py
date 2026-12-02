@@ -50,12 +50,19 @@ class Models(StrictModel):
     second: Model
 
 
-class Calls(StrictModel):
-    """Calls per list of each kind, by model."""
+class PerModel(StrictModel):
+    """Calls per list, by model."""
 
-    empty: dict[Literal["primary", "second"], int]
-    c_only: dict[Literal["primary", "second"], int]
-    with_s: dict[Literal["primary", "second"], int]
+    primary: int
+    second: int
+
+
+class Calls(StrictModel):
+    """Calls per list of each kind."""
+
+    empty: PerModel
+    c_only: PerModel
+    with_s: PerModel
     re_asks: int
     max_total: int
 
@@ -64,6 +71,7 @@ class Decision(StrictModel):
     """How the primary model's answers decide the result."""
 
     majority: int
+    invalid_limit: int
     m1_ratio: float
     collapse_limit: int
 
@@ -112,9 +120,9 @@ def planned_calls(cfg: ConsumerConfig, lists: list[dict[str, object]]) -> dict[s
     """Calls per model before re-asks."""
     calls = {"primary": 0, "second": 0}
     for item in lists:
-        per_model = getattr(cfg.calls, list_kind(item))
+        per_model: PerModel = getattr(cfg.calls, list_kind(item))
         for model in calls:
-            calls[model] += per_model[model]
+            calls[model] += getattr(per_model, model)
     return calls
 
 
