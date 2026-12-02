@@ -160,3 +160,20 @@ def test_resume_of_a_finished_conversation_asks_nothing(
     # Assert
     assert model.calls == asked_before
     assert summary["arms"]["full"]["n"] == 3
+
+
+def test_resume_from_the_runs_own_answers_keeps_them(
+    locomo: ModuleType, model: FakeModel, tmp_path: Path
+) -> None:
+    # Arrange: rerunning with the same --name and resuming from that run's own answers file
+    _ = run(locomo, tmp_path)
+    own = tmp_path / "bench" / "runs" / "r" / "answers.jsonl"
+    asked_before = model.calls
+
+    # Act
+    summary = run(locomo, tmp_path, "--resume", str(own))
+
+    # Assert
+    assert model.calls == asked_before
+    assert summary["kept"] == [["full", "conv-1", 0], ["full", "conv-1", 1], ["full", "conv-1", 2]]
+    assert sorted(json.loads(line)["q"] for line in own.read_text().splitlines()) == [0, 1, 2]
