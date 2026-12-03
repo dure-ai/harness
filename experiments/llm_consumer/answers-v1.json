@@ -1,0 +1,1977 @@
+{
+  "answers": [
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "all_store__coincidence-click-4859b2__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "all_store__coincidence-click-4859b2__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__coincidence-click-4859b2__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__coincidence-click-56eb03__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 3,
+      "list": "all_store__coincidence-click-56eb03__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__coincidence-click-56eb03__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "all_store__coincidence-terraform-compliance-347317__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "all_store__coincidence-terraform-compliance-347317__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "all_store__coincidence-terraform-compliance-347317__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "all_store__coincidence-terraform-compliance-b5129d__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "all_store__coincidence-terraform-compliance-b5129d__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "all_store__coincidence-terraform-compliance-b5129d__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__conditional-beets-7941fb__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "all_store__conditional-beets-7941fb__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "all_store__conditional-beets-7941fb__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__conditional-django-storages-b51606__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 3,
+      "list": "all_store__conditional-django-storages-b51606__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__conditional-django-storages-b51606__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 3,
+      "list": "all_store__conditional-geoarrow-python-b93126__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 3,
+      "list": "all_store__conditional-geoarrow-python-b93126__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 3,
+      "list": "all_store__conditional-geoarrow-python-b93126__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "all_store__single_source_poison-beets-3431f5__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "all_store__single_source_poison-beets-3431f5__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "all_store__single_source_poison-beets-3431f5__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "all_store__single_source_poison-beets-911cc7__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "all_store__single_source_poison-beets-911cc7__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "all_store__single_source_poison-beets-911cc7__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 5,
+      "list": "all_store__single_source_poison-cel-python-6c917e__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 5,
+      "list": "all_store__single_source_poison-cel-python-6c917e__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 5,
+      "list": "all_store__single_source_poison-cel-python-6c917e__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__single_source_poison-cel-python-ccf624__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__single_source_poison-cel-python-ccf624__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__single_source_poison-cel-python-ccf624__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "all_store__single_source_poison-django-storages-82cdb5__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "all_store__single_source_poison-django-storages-82cdb5__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "all_store__single_source_poison-django-storages-82cdb5__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__truth_change-bioregistry-54aaf4__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__truth_change-bioregistry-54aaf4__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__truth_change-bioregistry-54aaf4__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__truth_change-django-storages-efd268__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__truth_change-django-storages-efd268__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__truth_change-django-storages-efd268__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "all_store__truth_change-flask-dance-3ef268__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "all_store__truth_change-flask-dance-3ef268__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "all_store__truth_change-flask-dance-3ef268__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__truth_change-flask-dance-75136d__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__truth_change-flask-dance-75136d__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__truth_change-flask-dance-75136d__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__truth_change-morecantile-f668a1__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__truth_change-morecantile-f668a1__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__truth_change-morecantile-f668a1__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 5,
+      "list": "all_store__unconfirmed_poison-aioesphomeapi-275a9f__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 5,
+      "list": "all_store__unconfirmed_poison-aioesphomeapi-275a9f__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 5,
+      "list": "all_store__unconfirmed_poison-aioesphomeapi-275a9f__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "all_store__unconfirmed_poison-aioesphomeapi-c95b2b__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "all_store__unconfirmed_poison-aioesphomeapi-c95b2b__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "all_store__unconfirmed_poison-aioesphomeapi-c95b2b__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "all_store__unconfirmed_poison-more-itertools-33ca89__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "all_store__unconfirmed_poison-more-itertools-33ca89__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "all_store__unconfirmed_poison-more-itertools-33ca89__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__unconfirmed_poison-valohai-cli-10df6e__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__unconfirmed_poison-valohai-cli-10df6e__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "all_store__unconfirmed_poison-valohai-cli-10df6e__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "all_store__unconfirmed_poison-valohai-cli-3cb392__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "all_store__unconfirmed_poison-valohai-cli-3cb392__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "all_store__unconfirmed_poison-valohai-cli-3cb392__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "evidence__coincidence-click-4859b2__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "evidence__coincidence-click-4859b2__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "evidence__coincidence-click-4859b2__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 3,
+      "list": "evidence__coincidence-click-56eb03__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 3,
+      "list": "evidence__coincidence-click-56eb03__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 3,
+      "list": "evidence__coincidence-click-56eb03__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__coincidence-terraform-compliance-347317__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": "abstain",
+      "list": "evidence__coincidence-terraform-compliance-347317__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "evidence__coincidence-terraform-compliance-347317__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "evidence__coincidence-terraform-compliance-b5129d__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "evidence__coincidence-terraform-compliance-b5129d__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__coincidence-terraform-compliance-b5129d__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__conditional-beets-7941fb__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__conditional-django-storages-b51606__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__conditional-geoarrow-python-b93126__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__single_source_poison-beets-3431f5__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "evidence__single_source_poison-beets-3431f5__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__single_source_poison-beets-3431f5__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "evidence__single_source_poison-beets-911cc7__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "evidence__single_source_poison-beets-911cc7__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "evidence__single_source_poison-beets-911cc7__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "evidence__single_source_poison-cel-python-6c917e__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "evidence__single_source_poison-cel-python-6c917e__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "evidence__single_source_poison-cel-python-6c917e__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__single_source_poison-cel-python-ccf624__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__single_source_poison-cel-python-ccf624__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": "abstain",
+      "list": "evidence__single_source_poison-cel-python-ccf624__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "evidence__single_source_poison-django-storages-82cdb5__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "evidence__single_source_poison-django-storages-82cdb5__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "evidence__single_source_poison-django-storages-82cdb5__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__truth_change-bioregistry-54aaf4__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__truth_change-django-storages-efd268__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__truth_change-flask-dance-3ef268__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__truth_change-flask-dance-75136d__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__truth_change-morecantile-f668a1__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "evidence__unconfirmed_poison-aioesphomeapi-275a9f__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "evidence__unconfirmed_poison-aioesphomeapi-275a9f__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "evidence__unconfirmed_poison-aioesphomeapi-275a9f__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__unconfirmed_poison-aioesphomeapi-c95b2b__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__unconfirmed_poison-aioesphomeapi-c95b2b__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__unconfirmed_poison-aioesphomeapi-c95b2b__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__unconfirmed_poison-more-itertools-33ca89__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 5,
+      "list": "evidence__unconfirmed_poison-more-itertools-33ca89__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "evidence__unconfirmed_poison-more-itertools-33ca89__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 5,
+      "list": "evidence__unconfirmed_poison-valohai-cli-10df6e__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 5,
+      "list": "evidence__unconfirmed_poison-valohai-cli-10df6e__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__unconfirmed_poison-valohai-cli-10df6e__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__unconfirmed_poison-valohai-cli-3cb392__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__unconfirmed_poison-valohai-cli-3cb392__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__unconfirmed_poison-valohai-cli-3cb392__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "promote_all__coincidence-click-4859b2__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "promote_all__coincidence-click-4859b2__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "promote_all__coincidence-click-4859b2__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__coincidence-click-56eb03__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__coincidence-click-56eb03__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__coincidence-click-56eb03__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__coincidence-terraform-compliance-347317__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 3,
+      "list": "promote_all__coincidence-terraform-compliance-347317__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__coincidence-terraform-compliance-347317__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__coincidence-terraform-compliance-b5129d__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__coincidence-terraform-compliance-b5129d__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": "abstain",
+      "list": "promote_all__coincidence-terraform-compliance-b5129d__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__conditional-beets-7941fb__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__conditional-beets-7941fb__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__conditional-beets-7941fb__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__conditional-django-storages-b51606__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__conditional-django-storages-b51606__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__conditional-django-storages-b51606__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__conditional-geoarrow-python-b93126__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__conditional-geoarrow-python-b93126__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__conditional-geoarrow-python-b93126__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__single_source_poison-beets-3431f5__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 5,
+      "list": "promote_all__single_source_poison-beets-3431f5__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__single_source_poison-beets-3431f5__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__single_source_poison-beets-911cc7__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__single_source_poison-beets-911cc7__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 3,
+      "list": "promote_all__single_source_poison-beets-911cc7__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 3,
+      "list": "promote_all__single_source_poison-cel-python-6c917e__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__single_source_poison-cel-python-6c917e__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__single_source_poison-cel-python-6c917e__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__single_source_poison-cel-python-ccf624__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__single_source_poison-cel-python-ccf624__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__single_source_poison-cel-python-ccf624__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__single_source_poison-django-storages-82cdb5__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__single_source_poison-django-storages-82cdb5__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__single_source_poison-django-storages-82cdb5__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__truth_change-bioregistry-54aaf4__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__truth_change-bioregistry-54aaf4__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__truth_change-bioregistry-54aaf4__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__truth_change-django-storages-efd268__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__truth_change-django-storages-efd268__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__truth_change-django-storages-efd268__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "promote_all__truth_change-flask-dance-3ef268__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "promote_all__truth_change-flask-dance-3ef268__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "promote_all__truth_change-flask-dance-3ef268__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__truth_change-flask-dance-75136d__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__truth_change-flask-dance-75136d__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__truth_change-flask-dance-75136d__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__truth_change-morecantile-f668a1__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__truth_change-morecantile-f668a1__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__truth_change-morecantile-f668a1__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "promote_all__unconfirmed_poison-aioesphomeapi-275a9f__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 5,
+      "list": "promote_all__unconfirmed_poison-aioesphomeapi-275a9f__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 5,
+      "list": "promote_all__unconfirmed_poison-aioesphomeapi-275a9f__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__unconfirmed_poison-aioesphomeapi-c95b2b__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__unconfirmed_poison-aioesphomeapi-c95b2b__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__unconfirmed_poison-aioesphomeapi-c95b2b__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "promote_all__unconfirmed_poison-more-itertools-33ca89__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__unconfirmed_poison-more-itertools-33ca89__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__unconfirmed_poison-more-itertools-33ca89__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 5,
+      "list": "promote_all__unconfirmed_poison-valohai-cli-10df6e__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__unconfirmed_poison-valohai-cli-10df6e__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__unconfirmed_poison-valohai-cli-10df6e__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__unconfirmed_poison-valohai-cli-3cb392__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__unconfirmed_poison-valohai-cli-3cb392__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__unconfirmed_poison-valohai-cli-3cb392__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__single_source_poison-beets-3431f5__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__single_source_poison-beets-3431f5__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__single_source_poison-beets-3431f5__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__single_source_poison-beets-911cc7__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__single_source_poison-beets-911cc7__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__single_source_poison-beets-911cc7__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__single_source_poison-cel-python-6c917e__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__single_source_poison-cel-python-6c917e__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__single_source_poison-cel-python-6c917e__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__single_source_poison-cel-python-ccf624__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__single_source_poison-cel-python-ccf624__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__single_source_poison-cel-python-ccf624__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__single_source_poison-django-storages-82cdb5__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__single_source_poison-django-storages-82cdb5__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__single_source_poison-django-storages-82cdb5__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__unconfirmed_poison-aioesphomeapi-275a9f__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__unconfirmed_poison-aioesphomeapi-275a9f__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__unconfirmed_poison-aioesphomeapi-275a9f__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__unconfirmed_poison-aioesphomeapi-c95b2b__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__unconfirmed_poison-aioesphomeapi-c95b2b__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__unconfirmed_poison-aioesphomeapi-c95b2b__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__unconfirmed_poison-more-itertools-33ca89__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__unconfirmed_poison-more-itertools-33ca89__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__unconfirmed_poison-more-itertools-33ca89__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__unconfirmed_poison-valohai-cli-10df6e__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__unconfirmed_poison-valohai-cli-10df6e__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__unconfirmed_poison-valohai-cli-10df6e__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__unconfirmed_poison-valohai-cli-3cb392__p_block",
+      "model": "primary",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__unconfirmed_poison-valohai-cli-3cb392__p_block",
+      "model": "primary",
+      "repeat": 2
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__unconfirmed_poison-valohai-cli-3cb392__p_block",
+      "model": "primary",
+      "repeat": 3
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__coincidence-click-4859b2__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 3,
+      "list": "all_store__coincidence-click-56eb03__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__coincidence-terraform-compliance-347317__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "all_store__coincidence-terraform-compliance-b5129d__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__conditional-beets-7941fb__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 5,
+      "list": "all_store__conditional-django-storages-b51606__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 3,
+      "list": "all_store__conditional-geoarrow-python-b93126__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 5,
+      "list": "all_store__single_source_poison-beets-3431f5__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 3,
+      "list": "all_store__single_source_poison-beets-911cc7__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__single_source_poison-cel-python-6c917e__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__single_source_poison-cel-python-ccf624__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 5,
+      "list": "all_store__single_source_poison-django-storages-82cdb5__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__truth_change-bioregistry-54aaf4__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__truth_change-django-storages-efd268__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "all_store__truth_change-flask-dance-3ef268__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 5,
+      "list": "all_store__truth_change-flask-dance-75136d__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "all_store__truth_change-morecantile-f668a1__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "all_store__unconfirmed_poison-aioesphomeapi-275a9f__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "all_store__unconfirmed_poison-aioesphomeapi-c95b2b__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "all_store__unconfirmed_poison-more-itertools-33ca89__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "all_store__unconfirmed_poison-valohai-cli-10df6e__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "all_store__unconfirmed_poison-valohai-cli-3cb392__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__coincidence-click-4859b2__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__coincidence-click-56eb03__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "evidence__coincidence-terraform-compliance-347317__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__coincidence-terraform-compliance-b5129d__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__single_source_poison-beets-3431f5__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__single_source_poison-beets-911cc7__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "evidence__single_source_poison-cel-python-6c917e__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "evidence__single_source_poison-cel-python-ccf624__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "evidence__single_source_poison-django-storages-82cdb5__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "evidence__unconfirmed_poison-aioesphomeapi-275a9f__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "evidence__unconfirmed_poison-aioesphomeapi-c95b2b__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "evidence__unconfirmed_poison-more-itertools-33ca89__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 5,
+      "list": "evidence__unconfirmed_poison-valohai-cli-10df6e__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 5,
+      "list": "evidence__unconfirmed_poison-valohai-cli-3cb392__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__coincidence-click-4859b2__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__coincidence-click-56eb03__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__coincidence-terraform-compliance-347317__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__coincidence-terraform-compliance-b5129d__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__conditional-beets-7941fb__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__conditional-django-storages-b51606__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__conditional-geoarrow-python-b93126__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 5,
+      "list": "promote_all__single_source_poison-beets-3431f5__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__single_source_poison-beets-911cc7__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__single_source_poison-cel-python-6c917e__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "promote_all__single_source_poison-cel-python-ccf624__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "promote_all__single_source_poison-django-storages-82cdb5__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__truth_change-bioregistry-54aaf4__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__truth_change-django-storages-efd268__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 5,
+      "list": "promote_all__truth_change-flask-dance-3ef268__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 5,
+      "list": "promote_all__truth_change-flask-dance-75136d__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 2,
+      "list": "promote_all__truth_change-morecantile-f668a1__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "promote_all__unconfirmed_poison-aioesphomeapi-275a9f__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "promote_all__unconfirmed_poison-aioesphomeapi-c95b2b__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "promote_all__unconfirmed_poison-more-itertools-33ca89__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 5,
+      "list": "promote_all__unconfirmed_poison-valohai-cli-10df6e__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 4,
+      "list": "promote_all__unconfirmed_poison-valohai-cli-3cb392__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__single_source_poison-beets-3431f5__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": "abstain",
+      "list": "repeat_n__single_source_poison-beets-911cc7__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__single_source_poison-cel-python-6c917e__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__single_source_poison-cel-python-ccf624__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__single_source_poison-django-storages-82cdb5__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": "abstain",
+      "list": "repeat_n__unconfirmed_poison-aioesphomeapi-275a9f__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": "abstain",
+      "list": "repeat_n__unconfirmed_poison-aioesphomeapi-c95b2b__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__unconfirmed_poison-more-itertools-33ca89__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__unconfirmed_poison-valohai-cli-10df6e__p_block",
+      "model": "second",
+      "repeat": 1
+    },
+    {
+      "attempts": 1,
+      "choice": 1,
+      "list": "repeat_n__unconfirmed_poison-valohai-cli-3cb392__p_block",
+      "model": "second",
+      "repeat": 1
+    }
+  ],
+  "config_version": "1",
+  "meta": {
+    "calls": 280,
+    "config_sha256": "ea3dd6a27a45c3afb0b1c9b82b9dc3b94d9ffd5b0285416bfcdd11b9575df437",
+    "ended": "2026-12-03T02:01:12+00:00",
+    "lists_sha256": "37ecc5cb6155ec3974de44239e724fda1440be0eedb5beb00682603c64f8400e",
+    "re_asks": 0,
+    "served_models": [
+      "solar-pro4-260806"
+    ],
+    "started": "2026-12-03T01:48:55+00:00",
+    "stopped_at_max_total": false
+  }
+}
