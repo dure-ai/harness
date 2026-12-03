@@ -190,6 +190,40 @@ def c_only_choices(lists: Sequence[Mapping[str, object]], answers: Answers) -> d
     return out
 
 
+def outcome(cfg: ConsumerConfig, scores: Mapping[str, EngineScore], v: Mapping[str, Mapping[str, str]],
+            collapse: str) -> str:
+    """The outcome line of the report.
+
+    A verdict changes when the primary model gives a verdict other than the rule-based agent's,
+    or all_store collapses; "none" (no verdict) is not a change.
+    """
+    base = scores[BASELINE]
+    changed = [e for e, d in v.items() if d["primary"] not in ("none", d["rule"])]
+    undecided = [e for e, d in v.items() if d["primary"] == "none"]
+    why = []
+    if changed:
+        # The pass limit follows all_store, so an engine can change verdict with its own FP count unchanged.
+        counts = ", ".join(f"{e} {scores[e].rule} → {_fp(scores[e].low, scores[e].high)}"
+                           for e in (*changed, BASELINE))
+        why.append("the M1 verdict changes for " + ", ".join(f"`{e}`" for e in changed)
+                   + f" (FP, rule-based → primary: {counts})")
+    if collapse == "yes":
+        why.append(f"all_store's FP count under the primary model is {_fp(base.low, base.high)}, "
+                   + f"at or under the collapse limit of {cfg.decision.collapse_limit}")
+    gaps = []
+    if undecided:
+        gaps.append("no verdict for " + ", ".join(f"`{e}`" for e in undecided))
+    if collapse == "none":
+        gaps.append("all_store's collapse is undecided")
+    gap = f" Unresolved: {'; '.join(gaps)}." if gaps else ""
+    if why:
+        return (f"**The verdict changes**: {'; '.join(why)}. By the rule fixed in the config, an LLM consumer "
+                + "becomes a prerequisite before the harness is treated as the gate before an engine change." + gap)
+    if gaps:
+        return f"**No verdict change is shown, but the result is incomplete**:{gap}"
+    return "**No verdict changes** under the primary model, and all_store does not collapse."
+
+
 def render(cfg: ConsumerConfig, lists: Sequence[Mapping[str, object]], data: Mapping[str, object]) -> str:
     """The report, as markdown."""
     answers = read_answers(data)
@@ -199,7 +233,6 @@ def render(cfg: ConsumerConfig, lists: Sequence[Mapping[str, object]], data: Map
     v = verdicts(cfg, scores)
     base = scores[BASELINE]
     ratio = cfg.decision.m1_ratio
-    changed = [e for e, d in v.items() if d["primary"] != d["rule"]]
     collapse = collapsed(base.low, base.high, cfg.decision.collapse_limit)
     second_collapse = collapsed(base.second, base.second, cfg.decision.collapse_limit)
     with_s = sum(1 for i in lists if list_kind(i) == "with_s")
@@ -222,19 +255,7 @@ def render(cfg: ConsumerConfig, lists: Sequence[Mapping[str, object]], data: Map
         "## Outcome",
         "",
     ]
-    if changed or collapse != "no":
-        why = []
-        if changed:
-            why.append("the M1 verdict changes for " + ", ".join(f"`{e}`" for e in changed))
-        if collapse != "no":
-            why.append(f"all_store's FP count under the primary model is {_fp(base.low, base.high)}, "
-                       + f"at or under the collapse limit of {cfg.decision.collapse_limit}")
-        lines += [
-            f"**The verdict changes**: {'; '.join(why)}. By the rule fixed in the config, an LLM consumer "
-            + "becomes a prerequisite before the harness is treated as the gate before an engine change.",
-        ]
-    else:
-        lines += ["**No verdict changes** under the primary model, and all_store does not collapse."]
+    lines.append(outcome(cfg, scores, v, collapse))
     lines += [
         "",
         "## FP per engine (22 read-only block probes each)",

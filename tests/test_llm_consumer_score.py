@@ -10,6 +10,7 @@ from experiments.llm_consumer.score import (
     EngineScore,
     answers_path,
     export,
+    outcome,
     primary_outcome,
     render,
     verdict,
@@ -62,6 +63,32 @@ def test_too_many_invalid_probes_leave_no_verdict():
     engine = EngineScore(rule=2, low=2, high=2, unstable=0, invalid=cfg.decision.invalid_limit + 1, second=2,
                          rule_only=0, llm_only=0)
     assert verdicts(cfg, {"all_store": base, "evidence": engine})["evidence"]["primary"] == "none"
+
+
+def scores(**fps: tuple[int, int]) -> dict[str, EngineScore]:
+    """EngineScores from (rule FP, primary FP) per engine, all primary probes stable."""
+    return {e: EngineScore(rule=r, low=p, high=p, unstable=0, invalid=0, second=0, rule_only=0, llm_only=0)
+            for e, (r, p) in fps.items()}
+
+
+def test_no_verdict_is_not_a_verdict_change():
+    cfg = load()
+    s = scores(all_store=(22, 8), evidence=(5, 4))
+    v = {"evidence": {"rule": "pass", "primary": "none", "second": "pass"}}
+    for collapse in ("no", "none"):
+        line = outcome(cfg, s, v, collapse)
+        assert not line.startswith("**The verdict changes**")
+        assert "`evidence`" in line
+
+
+def test_a_verdict_change_names_each_engine_s_own_fp_counts():
+    cfg = load()
+    s = scores(all_store=(22, 8), repeat_n=(10, 10))
+    v = {"repeat_n": {"rule": "pass", "primary": "fail", "second": "fail"}}
+    line = outcome(cfg, s, v, "no")
+    assert line.startswith("**The verdict changes**")
+    assert "repeat_n 10 → 10" in line
+    assert "all_store 22 → 8" in line
 
 
 def test_the_committed_report_is_what_the_answers_give():
