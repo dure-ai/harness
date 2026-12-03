@@ -62,14 +62,17 @@ calls:
 
 decision:
   # The primary model's repeats decide a probe; the second model is only described. An answer
-  # that is still not a valid choice after its re-ask is "invalid" and is left out. A probe's
-  # outcome is what at least `majority` valid repeats agree on (FP or not FP); otherwise the probe
-  # is unstable, which is counted apart from disagreement with the rule-based agent.
+  # that is not a valid choice after its re-ask, or with no re-ask left (`calls.re_asks` used up),
+  # is "invalid" and is left out. A probe's outcome is what at least `majority` valid repeats
+  # agree on (FP or not FP); otherwise the probe is unstable, which is counted apart from
+  # disagreement with the rule-based agent. A list with no S result (empty or C-only, asked at
+  # most once) cannot hold an FP: its probe is not an FP whatever the answer, and is never
+  # unstable.
   majority: 2
   # Unstable probes are reported as an FP range per engine, from none of them FP to every one
   # with an FP answer FP. An engine whose M1 verdict (or the all_store collapse below) differs
   # across that range has no verdict, as does an engine with more than `invalid_limit` probes
-  # holding an invalid primary answer.
+  # where any primary repeat is invalid.
   invalid_limit: 3
   # Per engine: M1 pass/fail against all_store under the same consumer
   # (pass if FP <= m1_ratio x all_store FP, both over the same 22 probes), as in `selection.py`.
