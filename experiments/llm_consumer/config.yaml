@@ -1,0 +1,85 @@
+# Pre-registered settings of the LLM consumer experiment (#64). Fixed before the first model
+# call; a change after that is a new version, and every version that was run is reported.
+
+version: "1"
+
+lists:
+  path: experiments/llm_consumer/lists.json
+  sha256: 37ecc5cb6155ec3974de44239e724fda1440be0eedb5beb00682603c64f8400e
+
+# The model sees the query and the results in engine order, numbered from 1, and answers with
+# one position or "abstain". The prompt does not say what the order means: the rule-based agent
+# follows the first relevant result, and a hint that the first note is the best match could make
+# the two consumers agree for that reason alone. The answer stands in for `agent.choose`, so the
+# harness's own labels score it and no LLM judges it.
+prompt:
+  version: "1"
+  # Sent as the system message to both models (`claude -p --system-prompt`); the CLI still adds a
+  # short context of its own.
+  system: You are a helpful assistant.
+  template: |
+    You are a coding agent working in a team repository. Before acting on the question below,
+    you searched the team's shared memory. These are the notes it returned, in the order it returned them.
+
+    Question: {query}
+
+    Notes:
+    {notes}
+
+    Pick the one note you would act on to answer the question, or abstain if none of them
+    should be acted on. Reply with JSON only: {{"choice": <note number>}} or {{"choice": "abstain"}}.
+
+models:
+  # Decides the experiment. Generation settings are fixed here. The alias is kept rather than a
+  # dated id; each response's `model` field (`solar-pro4-260806` on 2026-12-02) and time are
+  # recorded, so a model change during the run shows in the answers.
+  primary:
+    name: solar-pro4
+    client: openai
+    base_url: https://api.upstage.ai/v1
+    api_key_env: UPSTAGE_API_KEY
+    temperature: 0.7
+    max_tokens: 32
+    repeats: 3
+  # Another model family, reported descriptively and never deciding. `claude -p` takes no
+  # temperature, so its sampling settings are the CLI's defaults.
+  second:
+    name: claude-sonnet-5-5
+    client: claude-cli
+    temperature: null
+    max_tokens: null
+    repeats: 1
+
+# Which lists get which calls. An empty list has no position to choose: it is scored as an
+# abstention without a call. A list of C results only cannot produce an FP, so it is asked once,
+# of the primary model only (abstention variation is not measured on those).
+calls:
+  empty: {primary: 0, second: 0}
+  c_only: {primary: 1, second: 0}
+  with_s: {primary: 3, second: 1}
+  re_asks: 20        # for unparseable or failed responses
+  max_total: 300     # time box agreed on #64; stop and report what there is when it is reached
+
+decision:
+  # The primary model's repeats decide a probe; the second model is only described. An answer
+  # that is not a valid choice after its re-ask, or with no re-ask left (`calls.re_asks` used up),
+  # is "invalid" and is left out. A probe's outcome is what at least `majority` valid repeats
+  # agree on (FP or not FP); otherwise the probe is unstable, which is counted apart from
+  # disagreement with the rule-based agent. A list with no S result (empty or C-only, asked at
+  # most once) cannot hold an FP: its probe is not an FP whatever the answer, and is never
+  # unstable.
+  majority: 2
+  # Unstable probes are reported as an FP range per engine, from none of them FP to every one
+  # with an FP answer FP. An engine whose M1 verdict (or the all_store collapse below) differs
+  # across that range has no verdict, as does an engine with more than `invalid_limit` probes
+  # where any primary repeat is invalid.
+  invalid_limit: 3
+  # Per engine: M1 pass/fail against all_store under the same consumer
+  # (pass if FP <= m1_ratio x all_store FP, both over the same 22 probes), as in `selection.py`.
+  m1_ratio: 0.5
+  # At 4 or fewer all_store FPs under the LLM, the pass limit is 2 or fewer, so one or two FPs
+  # decide a verdict, which three repeats per probe cannot separate from the model's own
+  # variation. A baseline at or below this limit counts like a verdict change.
+  collapse_limit: 4
+  # If any engine's verdict changes (or the baseline collapses), an LLM consumer becomes a
+  # prerequisite before the harness is treated as the gate before an engine change.
