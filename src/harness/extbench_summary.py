@@ -169,14 +169,18 @@ _COLUMNS: tuple[tuple[str, Callable[[Row], object]], ...] = (
     ("LoCoMo F1", lambda r: r.locomo_f1),
     ("LoCoMo judged", lambda r: r.locomo_judged),
     ("LoCoMo evidence", lambda r: r.locomo_evidence),
+    ("LoCoMo failed", lambda r: r.locomo_failed),
     ("LME accuracy", lambda r: r.lme_accuracy),
     ("LME abstention", lambda r: r.lme_abstention),
     ("LME evidence", lambda r: r.lme_evidence),
+    ("LME failed", lambda r: r.lme_failed),
     ("incomplete", lambda r: ", ".join(r.incomplete) or None),
 )
 _NOTE = (
     "LoCoMo and LongMemEval-S columns are extbench results (a model answers and a model judges); "
-    + "they are not the pre-registered measurement. Dev columns come from `harness run`."
+    + "they are not the pre-registered measurement. Dev columns come from `harness run`. "
+    + "A failed count above 0 means the scores beside it cover only what was answered, and the LoCoMo "
+    + "judge waits until its run has none."
 )
 
 

@@ -29,6 +29,8 @@ from harness.yamlio import load_yaml
 
 ENGINE_ARM = "engine:"
 OSS_ARM = "oss:"
+_MODEL_SPEC = re.compile(r"(openai|claude-cli):.+")
+
 StepKind = Literal["dev", "locomo", "locomo-judge", "longmemeval"]
 # Variables the runner sets on a step itself; an engine's env must not override them.
 RUNNER_ENV = frozenset({"PYTHONPATH", "EXTBENCH_ROOT", "EXTBENCH_CORE"})
@@ -112,8 +114,9 @@ class ExtbenchRunConfig(StrictModel):
     Attributes:
         name: Prefix of every output directory of this comparison.
         root: The extbench directory (`EXTBENCH_ROOT`: cache, runs, stored-history markers).
-        reader: The reader model spec, e.g. `openai:qwen`.
-        judge: The judge model spec; a different family from the reader avoids self-grading.
+        reader: The reader model spec, `openai:<model>` or `claude-cli:<model>`, e.g. `openai:qwen`.
+        judge: The judge model spec, in the same form; a different family from the reader avoids
+            self-grading.
         k: Texts each memory hands over per question.
         price: Reader and judge USD per million input,output tokens (`0,0` for local models).
         per_record: Estimated USD a tool spends storing one record (0 for local models).
@@ -132,6 +135,15 @@ class ExtbenchRunConfig(StrictModel):
     dev: DevSpec | None = None
     locomo: LocomoSpec | None = None
     longmemeval: LongMemEvalSpec | None = None
+
+    @field_validator("reader", "judge")
+    @classmethod
+    def _backend_named(cls, spec: str) -> str:
+        # The LoCoMo judge would take a bare Claude model name, but LongMemEval passes the spec to
+        # the extbench backends as it is, so a bare name fails there, after hours of earlier steps.
+        if _MODEL_SPEC.fullmatch(spec) is None:
+            raise ValueError(f"must be openai:<model> or claude-cli:<model>, got {spec!r}")
+        return spec
 
     @model_validator(mode="after")
     def _unique_ids(self) -> "ExtbenchRunConfig":
