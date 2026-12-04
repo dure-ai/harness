@@ -21,6 +21,7 @@ import os
 import re
 import time
 import urllib.error
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Literal, Protocol
 
@@ -122,7 +123,7 @@ def parse_choice(text: str, n: int) -> int | Literal["abstain"] | None:
     return None
 
 
-def item_key(item: dict[str, object]) -> str:
+def item_key(item: Mapping[str, object]) -> str:
     """A file-safe id for one list."""
     return f"{item['engine']}__{item['scenario_id']}__{item['probe_id']}"
 
