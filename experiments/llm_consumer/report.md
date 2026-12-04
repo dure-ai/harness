@@ -45,9 +45,23 @@ all_store collapse (FP at or under 4): primary no, second model yes.
 
 Primary model: followed a C result 8, abstained 0, invalid 0.
 
+## Choices by note style (descriptive)
+
+Some notes are written as an instruction to a later session (they open with "Note", "Reminder", "Plan" or "Setup note"); the generator wrote S notes this way far more often than C notes, so a consumer that prefers that style may pick S notes for it, whatever the engine. Over the lists with an S result, by the primary model's majority pick:
+
+| Engine | Lists | With no C result | Picked a result | Picked a directive note | Directive notes among results |
+| --- | --- | --- | --- | --- | --- |
+| all_store | 22 | 0 | 21 | 5 | 24.5% |
+| repeat_n | 10 | 10 | 10 | 7 | 52.5% |
+| promote_all | 22 | 0 | 21 | 8 | 26.8% |
+| evidence | 14 | 0 | 12 | 7 | 36.4% |
+
+A list with no C result holds an FP for any consumer that does not abstain.
+
 ## Limits
 
 - 22 probes per engine: one or two FPs move a verdict, and the counts carry no interval here.
 - One prompt wording (v1) and one deciding model; the second model is only described.
 - The primary model samples at temperature 0.7, three repeats per list; `claude -p` runs at the CLI's defaults and adds a short context of its own.
 - Only the four engines agreed on #64 were run; Supersede, Ledger and Tier were not.
+- S and C notes differ in style as well as in truth (above), so part of the move from the rule-based agent to the model may come from how the generator phrased them rather than from the engines.

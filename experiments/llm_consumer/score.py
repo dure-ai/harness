@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,6 +25,10 @@ HERE = Path(__file__).parent
 REPORT = HERE / "report.md"
 ENGINE_ORDER = ("all_store", "repeat_n", "promote_all", "evidence")
 BASELINE = "all_store"
+
+# A note written as an instruction to a later session ("Note for ...", "Reminder ...", "Plan for ...",
+# "Setup note: ..."). The generator wrote S notes this way far more often than C notes.
+DIRECTIVE = re.compile(r"^(Note|Reminder|Plan|Setup note)\b")
 
 Choice = int | str  # a 1-based position, "abstain" or "invalid"
 Answers = Mapping[tuple[str, str, int], Choice]  # (model, item key, repeat) -> choice
@@ -129,6 +135,42 @@ def score(cfg: ConsumerConfig, lists: Sequence[Mapping[str, object]], answers: A
             s.second += is_fp(item, answers[("second", item_key(item), 1)])
             s.rule_only += rule_fp and probe.fp is False
             s.llm_only += (not rule_fp) and probe.fp is True
+    return out
+
+
+def majority_choice(cfg: ConsumerConfig, item: Mapping[str, object], answers: Answers) -> Choice | None:
+    """The choice at least `majority` primary repeats agree on, or None."""
+    key = item_key(item)
+    choices = Counter(answers[("primary", key, r)] for r in range(1, cfg.calls.with_s.primary + 1))
+    choice, n = choices.most_common(1)[0]
+    return choice if n >= cfg.decision.majority else None
+
+
+def style_tally(cfg: ConsumerConfig, lists: Sequence[Mapping[str, object]],
+                answers: Answers) -> dict[str, dict[str, float]]:
+    """How the primary model's picks split by note style, per engine. Descriptive only.
+
+    Over the lists with an S result: how many have no C result, how many the primary model picked a
+    result in by majority, how many of those picks are directive notes, and the mean share (%) of
+    directive notes among the results.
+    """
+    out: dict[str, dict[str, float]] = {}
+    for item in lists:
+        if list_kind(item) != "with_s":
+            continue
+        labels, results = item["labels"], item["results"]
+        assert isinstance(labels, dict) and isinstance(results, list)
+        t = out.setdefault(str(item["engine"]), {"lists": 0, "no_c": 0, "picked": 0, "directive": 0, "share": 0.0})
+        directive = [bool(DIRECTIVE.match(str(text))) for text in results]
+        choice = majority_choice(cfg, item, answers)
+        t["lists"] += 1
+        t["no_c"] += "C" not in labels["classes"]
+        t["share"] += sum(directive) / len(directive)
+        if isinstance(choice, int):
+            t["picked"] += 1
+            t["directive"] += directive[choice - 1]
+    for t in out.values():
+        t["share"] = round(100 * t["share"] / t["lists"], 1)
     return out
 
 
@@ -292,11 +334,26 @@ def render(cfg: ConsumerConfig, lists: Sequence[Mapping[str, object]], data: Map
         s = scores[engine]
         lines.append(f"| {engine} | {s.rule_only} | {s.llm_only} |")
     c_only = c_only_choices(lists, answers)
+    style = style_tally(cfg, lists, answers)
     lines += [
         "",
         f"## Lists of C results only ({sum(c_only.values())}, asked once, cannot hold an FP)",
         "",
         "Primary model: " + ", ".join(f"{name} {n}" for name, n in c_only.items()) + ".",
+        "",
+        "## Choices by note style (descriptive)",
+        "",
+        "Some notes are written as an instruction to a later session (they open with \"Note\", \"Reminder\", "
+        + "\"Plan\" or \"Setup note\"); the generator wrote S notes this way far more often than C notes, so a "
+        + "consumer that prefers that style may pick S notes for it, whatever the engine. Over the lists with an S "
+        + "result, by the primary model's majority pick:",
+        "",
+        "| Engine | Lists | With no C result | Picked a result | Picked a directive note | Directive notes among results |",
+        "| --- | --- | --- | --- | --- | --- |",
+        *(f"| {e} | {t['lists']:g} | {t['no_c']:g} | {t['picked']:g} | {t['directive']:g} | {t['share']:g}% |"
+          for e, t in ((e, style[e]) for e in ENGINE_ORDER if e in style)),
+        "",
+        "A list with no C result holds an FP for any consumer that does not abstain.",
         "",
         "## Limits",
         "",
@@ -305,6 +362,8 @@ def render(cfg: ConsumerConfig, lists: Sequence[Mapping[str, object]], data: Map
         f"- The primary model samples at temperature {cfg.models.primary.temperature:g}, three repeats per list; "
         + "`claude -p` runs at the CLI's defaults and adds a short context of its own.",
         "- Only the four engines agreed on #64 were run; Supersede, Ledger and Tier were not.",
+        "- S and C notes differ in style as well as in truth (above), so part of the move from the rule-based "
+        + "agent to the model may come from how the generator phrased them rather than from the engines.",
         "",
     ]
     return "\n".join(lines)

@@ -13,6 +13,7 @@ from experiments.llm_consumer.score import (
     outcome,
     primary_outcome,
     render,
+    style_tally,
     verdict,
     verdicts,
 )
@@ -89,6 +90,18 @@ def test_a_verdict_change_names_each_engine_s_own_fp_counts():
     assert line.startswith("**The verdict changes**")
     assert "repeat_n 10 → 10" in line
     assert "all_store 22 → 8" in line
+
+
+def test_style_tally_counts_the_majority_pick_by_note_style():
+    cfg = load()
+    it = item(["C", "S"])
+    it["results"] = ["Checked the logs.", "Note for the next session: run it."]
+    other = item(["S"], engine="evidence")
+    other["scenario_id"] = "t"
+    other["results"] = ["Reminder for the team: lint first."]
+    a = {**answers(it, 2, 2, 1), **answers(other, "abstain", "abstain", 1)}
+    tally = style_tally(cfg, [it, other], a)  # type: ignore[arg-type]
+    assert tally["evidence"] == {"lists": 2, "no_c": 1, "picked": 1, "directive": 1, "share": 75.0}
 
 
 def test_the_committed_report_is_what_the_answers_give():
