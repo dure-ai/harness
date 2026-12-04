@@ -172,8 +172,23 @@ def test_settings_come_from_the_environment_and_record_the_instruction(monkeypat
         "base_url": LOOPBACK,
         "model": "Qwen3-Embedding-4B-Q4_K_M.gguf",
         "group_threshold": 0.75,
+        "allow_remote": False,
         "query_instruction": embedding.QUERY_INSTRUCTION,
     }
+
+
+def test_a_remote_embedding_url_needs_the_opt_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Arrange
+    remote = "http://ollama.internal:11434/v1"
+    monkeypatch.setenv("EXTBENCH_EMBED_URL", remote)
+    monkeypatch.delenv("EXTBENCH_EMBED_ALLOW_REMOTE", raising=False)
+
+    # Act / Assert
+    with pytest.raises(SystemExit, match="allow_remote"):
+        _ = embedding.settings_from_env()
+    monkeypatch.setenv("EXTBENCH_EMBED_ALLOW_REMOTE", "1")
+    settings = embedding.settings_from_env()
+    assert settings is not None and settings["base_url"] == remote and settings["allow_remote"] is True
 
 
 @pytest.mark.parametrize(

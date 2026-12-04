@@ -4,10 +4,10 @@ import hashlib
 import json
 from datetime import timedelta
 from pathlib import Path
-from typing import ClassVar
+from typing import ClassVar, Self
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from harness.yamlio import load_yaml
 
@@ -95,28 +95,55 @@ class LLM(StrictModel):
 
 
 class CoreEmbedding(StrictModel):
-    """Optional local Qwen index used by Core engines."""
+    """Optional local Qwen index used by Core engines.
+
+    Attributes:
+        base_url: An OpenAI-compatible embeddings API (llama.cpp, Ollama), ending in `/v1`.
+        model: The embedding model the server serves.
+        group_threshold: Cosine at or above which Core groups two records.
+        allow_remote: Send scenario text to a host other than this machine. Off by default, so
+            the text stays on loopback unless a config says otherwise. Not hashed: it changes where
+            the text goes, not the results, and `base_url` is hashed.
+    """
 
     base_url: str = "http://127.0.0.1:18081/v1"
     model: str = Field(default="Qwen3-Embedding-4B-Q4_K_M.gguf", min_length=1)
     group_threshold: float = Field(default=0.8, ge=0, le=1)
+    allow_remote: bool = Field(default=False, exclude=True)
 
     @field_validator("base_url")
     @classmethod
-    def _local_embedding_address(cls, value: str) -> str:
-        """Require the llama.cpp API on a loopback host without embedded credentials."""
-        url = urlsplit(value)
+    def _strip_slash(cls, value: str) -> str:
+        return value.rstrip("/")
+
+    @model_validator(mode="after")
+    def _embedding_address(self) -> Self:
+        """Require an HTTP URL with a port, the /v1 path and no credentials.
+
+        The host must be loopback unless `allow_remote` is set.
+        """
+        url = urlsplit(self.base_url)
+        local = url.hostname in ("127.0.0.1", "::1")
         if (
             url.scheme != "http"
-            or url.hostname not in ("127.0.0.1", "::1")
-            or url.port in (None, 0, 37701, 37777)
+            or not url.hostname
+            or url.port in (None, 0)
+            or (local and url.port in (37701, 37777))
             or url.username is not None
             or url.path.rstrip("/") != "/v1"
             or url.query
             or url.fragment
         ):
-            raise ValueError("core_embedding.base_url must be a loopback HTTP URL with a port and the /v1 path")
-        return value.rstrip("/")
+            raise ValueError(
+                "core_embedding.base_url must be a loopback (or, with allow_remote, another) HTTP URL "
+                + "with a port, the /v1 path and no credentials"
+            )
+        if not local and not self.allow_remote:
+            raise ValueError(
+                "core_embedding.base_url must be a loopback URL (127.0.0.1 or ::1); set allow_remote: true "
+                + "to send scenario text to another host"
+            )
+        return self
 
 
 class EvalConfig(StrictModel):
