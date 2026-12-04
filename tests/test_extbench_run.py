@@ -268,7 +268,8 @@ def test_summary_maps_blind_dev_ids_back_and_reads_every_benchmark(tmp_path: Pat
         "locomo_f1": 0.41, "locomo_judged": 0.52, "locomo_evidence": 0.6, "locomo_failed": 0,
         "lme_accuracy": 0.45, "lme_abstention": 0.5, "lme_evidence": 0.7, "lme_failed": 1,
     }
-    assert "| supersede | 0.250 | 0.500 | 0 | yes | 0.410 | 0.520 | 0.600 | 0.450 | 0.500 | 0.700 |" in md
+    assert "| supersede | 0.250 | 0.500 | 0 | yes | 0.410 | 0.520 | 0.600 | 0 | 0.450 | 0.500 | 0.700 | 1 |" in md
+    assert "| LoCoMo evidence | LoCoMo failed |" in md and "| LME evidence | LME failed |" in md
     assert "not the pre-registered measurement" in md
     assert json.loads((tmp_path / "bench/runs/cmp-summary.json").read_text())["rows"][0]["lme_failed"] == 1
 
@@ -302,6 +303,35 @@ def test_cli_dry_run_lists_steps_without_running_them(tmp_path: Path, monkeypatc
     assert "todo  dev/mem0\n" in result.output
     assert "EXTBENCH_CORE=/w/core-ledger/src" in result.output
     assert not (tmp_path / "bench" / "runs").exists()
+
+
+@pytest.mark.parametrize("field", ["reader", "judge"])
+@pytest.mark.parametrize("spec", ["claude-sonnet-5-5", "gpt:qwen", "openai:", ":qwen"])
+def test_a_model_spec_must_name_its_backend(tmp_path: Path, field: str, spec: str) -> None:
+    # Both runners pass the spec to the extbench backends, and LongMemEval takes no bare model name
+    with pytest.raises(ValidationError, match="openai:<model> or claude-cli:<model>"):
+        _ = config(tmp_path, **{field: spec})
+
+
+def test_a_claude_cli_spec_is_accepted(tmp_path: Path) -> None:
+    cfg = config(tmp_path, judge="claude-cli:claude-sonnet-5-5")
+    assert cfg.judge == "claude-cli:claude-sonnet-5-5"
+
+
+def test_cli_rejects_a_bare_judge_model_before_any_step(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Arrange
+    path = tmp_path / "cmp.yaml"
+    data = json.loads(config(tmp_path).model_dump_json()) | {"judge": "claude-sonnet-5-5"}
+    _ = path.write_text(json.dumps(data))
+    monkeypatch.setattr(xr, "default_paths", lambda: (RUN_SH, HARNESS))
+    monkeypatch.setattr(xr, "run_subprocess", lambda argv, env: pytest.fail("ran a step"))
+
+    # Act
+    result = CliRunner().invoke(app, ["extbench", "run", "--config", str(path)])
+
+    # Assert
+    assert result.exit_code == 2
+    assert "claude-cli:<model>" in result.output
 
 
 def test_cli_rejects_an_unreadable_config(tmp_path: Path) -> None:
