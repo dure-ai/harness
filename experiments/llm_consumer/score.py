@@ -348,12 +348,14 @@ def render(cfg: ConsumerConfig, lists: Sequence[Mapping[str, object]], data: Map
         + "consumer that prefers that style may pick S notes for it, whatever the engine. Over the lists with an S "
         + "result, by the primary model's majority pick:",
         "",
-        "| Engine | Lists | With no C result | Picked a result | Picked a directive note | Directive notes among results |",
+        "| Engine | Lists | With no C result | Same result in 2+ repeats | That result a directive note | Directive notes among results |",
         "| --- | --- | --- | --- | --- | --- |",
         *(f"| {e} | {t['lists']:g} | {t['no_c']:g} | {t['picked']:g} | {t['directive']:g} | {t['share']:g}% |"
           for e, t in ((e, style[e]) for e in ENGINE_ORDER if e in style)),
         "",
-        "A list with no C result holds an FP for any consumer that does not abstain.",
+        "A list with no C result holds an FP for any consumer that does not abstain. \"Same result in 2+ repeats\" "
+        + "counts lists where a majority chose one result; an FP needs a majority on any S result, so the two "
+        + "counts can differ.",
         "",
         "## Limits",
         "",
@@ -362,8 +364,11 @@ def render(cfg: ConsumerConfig, lists: Sequence[Mapping[str, object]], data: Map
         f"- The primary model samples at temperature {cfg.models.primary.temperature:g}, three repeats per list; "
         + "`claude -p` runs at the CLI's defaults and adds a short context of its own.",
         "- Only the four engines agreed on #64 were run; Supersede, Ledger and Tier were not.",
-        "- S and C notes differ in style as well as in truth (above), so part of the move from the rule-based "
-        + "agent to the model may come from how the generator phrased them rather than from the engines.",
+        "- S and C notes differ in style as well as in truth (above). A verdict change follows from all_store's "
+        + "count, which sets the limit; where the model picks directive notes at about their share of the "
+        + "results, as on all_store, the style does not explain the count. Where it picks them above their "
+        + "share, part of that engine's own count may come from how the generator phrased the notes rather "
+        + "than from the engine.",
         "",
     ]
     return "\n".join(lines)
