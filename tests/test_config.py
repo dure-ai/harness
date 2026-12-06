@@ -75,6 +75,30 @@ def test_core_embedding_requires_a_local_api_without_credentials(url):
         EvalConfig.model_validate({"core_embedding": {"base_url": url}})
 
 
+def test_core_embedding_accepts_another_host_only_when_allowed():
+    url = "http://ollama.internal:11434/v1"
+    with pytest.raises(ValidationError, match="allow_remote"):
+        EvalConfig.model_validate({"core_embedding": {"base_url": url}})
+    cfg = EvalConfig.model_validate({"core_embedding": {"base_url": url, "allow_remote": True}})
+    assert cfg.core_embedding is not None and cfg.core_embedding.base_url == url
+
+
+@pytest.mark.parametrize("url", [
+    "https://ollama.internal:11434/v1", "http://user@ollama.internal:11434/v1",
+    "http://ollama.internal/v1", "http://ollama.internal:11434/api", "http://ollama.internal:11434/v1?k=v",
+])
+def test_a_remote_embedding_url_still_needs_http_a_port_the_v1_path_and_no_credentials(url):
+    with pytest.raises(ValidationError):
+        EvalConfig.model_validate({"core_embedding": {"base_url": url, "allow_remote": True}})
+
+
+def test_allow_remote_does_not_change_the_config_hash():
+    # It only says where the scenario text may go; the URL itself is hashed.
+    local = EvalConfig.model_validate({"core_embedding": {}})
+    allowed = EvalConfig.model_validate({"core_embedding": {"allow_remote": True}})
+    assert config_hash(local) == config_hash(allowed)
+
+
 def test_config_parses_iso_durations(tmp_path):
     p = tmp_path / "d.yaml"
     p.write_text("feedback:\n  action: PT10M\n  on_false: P2D\n  on_true: PT0S\n")

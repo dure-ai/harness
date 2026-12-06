@@ -199,6 +199,57 @@ def test_a_judge_endpoint_falls_back_to_the_reader_one(monkeypatch: pytest.Monke
     assert judge.describe()["base_url"] == "http://127.0.0.1:8081/v1"
 
 
+def test_extra_body_goes_into_every_request_and_the_cache_key(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    # Arrange: a local server whose models think unless told not to
+    sent: list[dict] = []
+
+    class Reply:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc: object) -> None:
+            return None
+
+        def read(self) -> bytes:
+            return b'{"choices": [{"message": {"content": "yes"}}], "usage": {}}'
+
+    def urlopen(req, timeout=0):
+        sent.append(json.loads(req.data))
+        return Reply()
+
+    monkeypatch.setattr(llm.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(llm.json, "load", lambda resp: json.loads(resp.read()))
+    monkeypatch.setenv("EXTBENCH_BASE_URL", "http://127.0.0.1:8080/v1")
+    monkeypatch.setenv("EXTBENCH_API_KEY", "local")
+    monkeypatch.delenv("EXTBENCH_JUDGE_BASE_URL", raising=False)
+    monkeypatch.delenv("EXTBENCH_JUDGE_EXTRA_BODY", raising=False)
+    monkeypatch.setenv("EXTBENCH_EXTRA_BODY", '{"reasoning_effort": "none"}')
+
+    # Act
+    judge = llm.make("openai:gemma", tmp_path, max_tokens=10, prefix="EXTBENCH_JUDGE")
+    answer = judge.ask("Is it right?")
+
+    # Assert
+    assert answer == "yes"
+    assert sent[0]["reasoning_effort"] == "none" and sent[0]["max_tokens"] == 10
+    assert judge.describe()["extra_body"] == {"reasoning_effort": "none"}
+    assert {"reasoning_effort": "none"} in judge.limits()
+
+
+@pytest.mark.parametrize("value", ['{"max_tokens": 50}', '["none"]', "not json"])
+def test_extra_body_must_be_an_object_without_the_keys_extbench_sets(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, value: str
+) -> None:
+    # Arrange
+    monkeypatch.setenv("EXTBENCH_BASE_URL", "http://127.0.0.1:8080/v1")
+    monkeypatch.setenv("EXTBENCH_API_KEY", "local")
+    monkeypatch.setenv("EXTBENCH_EXTRA_BODY", value)
+
+    # Act / Assert
+    with pytest.raises(SystemExit, match="EXTBENCH_EXTRA_BODY"):
+        _ = llm.make("openai:qwen", tmp_path)
+
+
 def test_a_missing_endpoint_says_what_to_set(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     # Arrange
     for name in ("EXTBENCH_BASE_URL", "EXTBENCH_JUDGE_BASE_URL"):
@@ -207,6 +258,24 @@ def test_a_missing_endpoint_says_what_to_set(monkeypatch: pytest.MonkeyPatch, tm
     # Act / Assert
     with pytest.raises(SystemExit, match="EXTBENCH_JUDGE_BASE_URL"):
         _ = llm.make("openai:gemma", tmp_path, prefix="EXTBENCH_JUDGE")
+
+
+def test_locomo_judge_takes_a_local_model_or_a_bare_claude_name(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    # Arrange
+    from extbench import judge
+
+    monkeypatch.setenv("EXTBENCH_BASE_URL", "http://127.0.0.1:8080/v1")
+    monkeypatch.setenv("EXTBENCH_API_KEY", "local")
+    monkeypatch.setenv("EXTBENCH_JUDGE_BASE_URL", "http://127.0.0.1:8081/v1")
+
+    # Act
+    local = judge.backend("openai:gemma", tmp_path, 2)
+    cli = judge.backend("claude-sonnet-5-5", tmp_path, 2)
+
+    # Assert
+    assert local.describe()["base_url"] == "http://127.0.0.1:8081/v1"
+    assert local.system == judge.SYSTEM
+    assert isinstance(cli, llm.ClaudeCli) and cli.model == "claude-sonnet-5-5" and cli.system == judge.SYSTEM
 
 
 def test_a_reader_failure_fails_that_question_and_the_run_goes_on(
@@ -267,3 +336,18 @@ def test_resume_skips_a_truncated_line_and_asks_that_question_again(
     assert summary["kept"] == [["full", "q1"]]
     assert summary["calls"]["reader"] == 1
     assert summary["arms"]["full"]["n"] == 2
+
+
+def test_a_judge_without_its_own_endpoint_uses_the_reader_one(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    # Arrange
+    monkeypatch.setenv("EXTBENCH_BASE_URL", "http://127.0.0.1:8080/v1")
+    monkeypatch.setenv("EXTBENCH_API_KEY", "local")
+    for name in ("EXTBENCH_JUDGE_BASE_URL", "EXTBENCH_JUDGE_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+
+    # Act
+    reader = llm.make("openai:qwen", tmp_path)
+    judge = llm.make("openai:gemma", tmp_path, prefix="EXTBENCH_JUDGE")
+
+    # Assert
+    assert judge.describe()["base_url"] == reader.describe()["base_url"] == "http://127.0.0.1:8080/v1"

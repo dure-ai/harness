@@ -126,7 +126,8 @@ def settings_from_env() -> dict | None:
     """The embedding settings for engine arms, validated, or None when no index is wanted.
 
     Raises:
-        SystemExit: If the settings are set but not valid (e.g. a non-loopback URL).
+        SystemExit: If the settings are set but not valid (e.g. a URL on another host without
+            `EXTBENCH_EMBED_ALLOW_REMOTE=1`).
     """
     url = os.environ.get("EXTBENCH_EMBED_URL")
     if not url:
@@ -140,12 +141,14 @@ def settings_from_env() -> dict | None:
         fields["model"] = model
     if threshold := os.environ.get("EXTBENCH_GROUP_THRESHOLD"):
         fields["group_threshold"] = threshold
+    fields["allow_remote"] = os.environ.get("EXTBENCH_EMBED_ALLOW_REMOTE", "").strip().lower() in ("1", "true", "yes")
     try:
         config = CoreEmbedding.model_validate(fields)
     except ValidationError as exc:
-        raise SystemExit(f"invalid embedding settings: {exc.errors()[0]['msg']}") from None
+        hint = " (EXTBENCH_EMBED_ALLOW_REMOTE=1)" if "allow_remote" in exc.errors()[0]["msg"] else ""
+        raise SystemExit(f"invalid embedding settings: {exc.errors()[0]['msg']}{hint}") from None
     return {"base_url": config.base_url, "model": config.model, "group_threshold": config.group_threshold,
-            "query_instruction": QUERY_INSTRUCTION}
+            "allow_remote": config.allow_remote, "query_instruction": QUERY_INSTRUCTION}
 
 
 def make(settings: dict, root: Path) -> CachedEmbedder:
@@ -154,5 +157,6 @@ def make(settings: dict, root: Path) -> CachedEmbedder:
     from harness.core_embedding import QwenEmbedder
 
     config = CoreEmbedding(base_url=settings["base_url"], model=settings["model"],
-                           group_threshold=settings["group_threshold"])
+                           group_threshold=settings["group_threshold"],
+                           allow_remote=settings.get("allow_remote", False))
     return CachedEmbedder(QwenEmbedder(config), root / "cache" / "embeddings.sqlite3")

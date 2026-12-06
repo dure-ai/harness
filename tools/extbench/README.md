@@ -52,12 +52,14 @@ the gold answer, without seeing which arm wrote it.
   core `main` at `0c3f85d`; that core reproduces the simple-search row exactly (checked on
   `conv-26`: the same prompts for all 152 questions).
 - Engines that group records by embedding (Supersede since core #36) need an index. Set
-  `EXTBENCH_EMBED_URL` to a local llama.cpp embedding server (loopback only, the same rule as the
-  harness's `core_embedding`), and optionally `EXTBENCH_EMBED_MODEL` and
+  `EXTBENCH_EMBED_URL` to an OpenAI-compatible embedding server (llama.cpp, Ollama), and optionally
+  `EXTBENCH_EMBED_MODEL` and
   `EXTBENCH_GROUP_THRESHOLD` (defaults from `harness.config.CoreEmbedding`). The arm then builds an
   `Index` the way the harness's `CoreBridge` does. Queries are embedded with an instruction for
   conversation questions, not the harness's software-engineering one; `summary.json` records it
-  under `embedding`. Without `EXTBENCH_EMBED_URL` engines run with no index, as before.
+  under `embedding`. Without `EXTBENCH_EMBED_URL` engines run with no index, as before. The URL must
+  be on loopback (the same rule as the harness's `core_embedding`) unless
+  `EXTBENCH_EMBED_ALLOW_REMOTE=1` allows sending the conversation text to another host.
 - Vectors are cached in `cache/embeddings.sqlite3` by model and text, so the engine arms of one
   run, and later runs, embed each record once. An embedding failure, or an event the runtime
   skipped, fails that conversation for that arm instead of scoring around it.
@@ -86,7 +88,8 @@ EXTBENCH_CORE=../core/src tools/extbench/run.sh locomo --data locomo10.json \
   --arm engine:cortex_mem.engines.baseline:PromoteAllEngine \
   --arm engine:cortex_mem.engines.supersede:SupersedeEngine
 
-# Judge finished runs with a model through the local Claude Code CLI.
+# Judge finished runs: a bare Claude name goes through the local Claude Code CLI; openai:<model>
+# uses EXTBENCH_JUDGE_BASE_URL (else EXTBENCH_BASE_URL), e.g. a local server.
 tools/extbench/run.sh judge --model claude-sonnet-5-5 --name judged \
   --answers runs/a/answers.jsonl --answers runs/b/answers.jsonl
 ```
@@ -114,6 +117,56 @@ Outputs, under `runs/<name>/` (not committed):
 - `retrieved.jsonl`: the texts and source ids each arm handed over (not for `none` and `full`).
 - `summary.json`: the settings, token usage, estimated cost, failures, and scores per arm.
 - `judged.jsonl` and its `summary.json` from `judge`.
+
+## Every engine at once: `harness extbench run`
+
+One config names the engines (an arm each, and the core checkout each runs from), the models, and which of the dev set, LoCoMo and LongMemEval-S to run;
+[`all-engines.example.yaml`](all-engines.example.yaml) has every engine of #69 with local models.
+
+```bash
+uv run harness extbench run --config my-run.yaml --dry-run   # the steps, done or not, and their commands
+uv run harness extbench run --config my-run.yaml
+```
+
+- Embeddings are set in two places, because the dev set goes through `harness run`: `EXTBENCH_EMBED_URL`
+  for LoCoMo and LongMemEval-S, and a `core_embedding` block in the eval config that `dev.config`
+  names. Without the block the core engines run without an index on the dev set only.
+- An engine's `env` sets variables for that engine's steps only, so the same arm can run twice
+  under two ids, e.g. Ledger on its rules and Ledger with `CORTEX_LEDGER_JUDGE_*`; each gets its
+  own run directories and row. Two entries with the same arm, core and env are refused, as are
+  names the runner sets (`PYTHONPATH`, `EXTBENCH_ROOT`, `EXTBENCH_CORE`) and names that look like
+  credentials (`KEY`, `TOKEN`, `SECRET`, `PASSWORD`): keys stay in the shell. A variable set in
+  the shell reaches every engine, so leave out of the shell what only one engine should have.
+- Steps: the dev set once per core checkout and engine env through `harness run`, and once per OSS
+  engine, so one that stops does not discard another's results (the same `blind_seed` for each;
+  `none` and `full` have no dev run), and per engine `run.sh locomo` then `run.sh judge` on its
+  answers, and `run.sh longmemeval`. Relative paths in the config are taken against the directory
+  the command starts in.
+- A step is done when its summary lists nothing skipped for the budget or failed, and it was
+  written by an attempt with the step's current command line. `extbench-step.json` keeps that
+  command line and, once an attempt has written one, the summary it wrote (for the dev set, which
+  run directory); no other summary is read. The LoCoMo judge also keeps a hash of its LoCoMo
+  run's command line, so changing the reader, `k` or the categories judges the new answers.
+  A changed engine `env` counts like a changed command line; only a hash of it is written down.
+  Done steps are skipped. A step with the same command line resumes, with `--resume` on every
+  answer it has written so far (`answers.earlier.jsonl`, copied and merged before each attempt,
+  so an attempt that dies at once loses nothing). A step whose command line changed (a model,
+  `k`, the question count, or the checkout moved, since the command holds absolute paths) starts
+  from scratch: its summary, `answers.jsonl` and `answers.earlier.jsonl` are removed first. A
+  step that still leaves questions out is reported as incomplete and resumes on the next run.
+  `--rerun` does the same clearing for every step. Old dev run directories are kept, never read.
+- A failed step is reported and the rest still run; a judge whose LoCoMo run did not finish is not
+  started. The table leaves out the numbers of steps that failed in this run, so an earlier
+  result is not read as a new one, and names partial steps under `incomplete`. The command exits 1
+  when any step failed or is incomplete.
+- `budget` limits the estimated USD of the extbench steps together: each step gets what is left
+  after every recorded attempt (`extbench-spent.json`, kept when a step starts from scratch,
+  since that money was spent). An attempt that wrote no summary left no
+  estimate, and the LoCoMo judge reports no cost, so neither is counted.
+- The table goes to `runs/<name>-summary.md` and `.json` under `root`: dev M1, M2, M3 and the
+  verdict, LoCoMo F1, judged correctness and evidence recall, LongMemEval-S accuracy, abstention
+  accuracy and evidence recall, and what became of each step. The servers (reader, judge,
+  embeddings, Mem0, Hindsight) are not started for you.
 
 ## LongMemEval-S
 
@@ -147,6 +200,13 @@ EXTBENCH_JUDGE_BASE_URL=http://127.0.0.1:8081/v1 tools/extbench/run.sh longmemev
 - The judge's endpoint is `EXTBENCH_JUDGE_BASE_URL` / `EXTBENCH_JUDGE_API_KEY`, each falling back
   to the reader's, so the two can be different local servers. A judge from another model family
   than the reader avoids a model grading its own answers.
+- `EXTBENCH_EXTRA_BODY` (and `EXTBENCH_JUDGE_EXTRA_BODY` for the judge, falling back to it) is a JSON
+  object added to every request, for a server that needs one. A local model that thinks before it
+  answers (Qwen3, Gemma 4 on Ollama) can spend the judge's 10 to 32 tokens on thinking and return an
+  empty answer; on Ollama, `{"reasoning_effort": "none"}` turns thinking off. It may not set `model`,
+  `messages`, `temperature` or `max_tokens`. It is part of the cache key and of `summary.json`, but
+  not of a step's command line, so `harness extbench run` does not rerun a finished step when it
+  changes; use `--rerun`.
 - `--types`, `--only`, `--questions N` make a run small; `--resume`, `--budget`, `--per-record`,
   `--price` work as for LoCoMo. `--price 0,0` for local models.
 - `summary.json` reports accuracy overall, per question type (abstention questions counted in
