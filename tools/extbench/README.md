@@ -1,4 +1,4 @@
-# extbench: question answering over LoCoMo with a memory in front of the reader
+# extbench: question answering over LoCoMo and LongMemEval-S with a memory in front of the reader
 
 A small runner that answers the questions of an external benchmark with a reader model, once per
 memory "arm", and scores the answers with the benchmark's own scorer. It was written to get
@@ -41,16 +41,26 @@ the gold answer, without seeing which arm wrote it.
 | --- | --- |
 | `none` | nothing |
 | `full` | every record, in order |
-| `engine:<module>:<Class>` | `Runtime.handoff(question, scope="team", k)` of a core engine, built with no arguments, over the in-memory stores |
+| `engine:<module>:<Class>` | `Runtime.handoff(question, scope="team", k)` of a core engine, built with no arguments, over one `InMemoryDatabase` (with an index when embeddings are set) |
 | `oss:mem0`, `oss:hindsight` | one search of the self-hosted tool through the harness adapter |
 
 - The harness's `CoreBridge` and its baselines (`all_store` and the others) are not used. The
   "simple search" row below is core's `PromoteAllEngine` over core's in-memory store.
-- The engine arm imports whatever `cortex_mem` is first on the path. The harness pin
-  (`a02369d`) predates the in-memory BM25 ranking and gives lower numbers. Set
-  `EXTBENCH_CORE=<core checkout>/src` to run a newer core. Core `main` at `0c3f85d` reproduces
-  the simple-search row below exactly (checked on `conv-26`: the same prompts for all 152
-  questions).
+- The engine arm imports whatever `cortex_mem` is first on the path: the harness pin, or the
+  checkout `EXTBENCH_CORE=<core checkout>/src` names. `summary.json` records which (`core`: its
+  path, commit, and whether the checkout has uncommitted changes). The first full run below used
+  core `main` at `0c3f85d`; that core reproduces the simple-search row exactly (checked on
+  `conv-26`: the same prompts for all 152 questions).
+- Engines that group records by embedding (Supersede since core #36) need an index. Set
+  `EXTBENCH_EMBED_URL` to a local llama.cpp embedding server (loopback only, the same rule as the
+  harness's `core_embedding`), and optionally `EXTBENCH_EMBED_MODEL` and
+  `EXTBENCH_GROUP_THRESHOLD` (defaults from `harness.config.CoreEmbedding`). The arm then builds an
+  `Index` the way the harness's `CoreBridge` does. Queries are embedded with an instruction for
+  conversation questions, not the harness's software-engineering one; `summary.json` records it
+  under `embedding`. Without `EXTBENCH_EMBED_URL` engines run with no index, as before.
+- Vectors are cached in `cache/embeddings.sqlite3` by model and text, so the engine arms of one
+  run, and later runs, embed each record once. An embedding failure, or an event the runtime
+  skipped, fails that conversation for that arm instead of scoring around it.
 - A tool stores each history once. `ingested/` holds a marker per stored history and a
   `.partial.json` while one is in progress, so a stopped run continues from the record it
   reached. Histories stored with `--times order` are not reused by `--times session`.
@@ -86,7 +96,11 @@ Options worth knowing:
 - `--only conv-26,conv-30`, `--conversations N`, `--categories 1,2,3,4`, `--per-category N`
   make a run small. Categories: 1 multi-hop, 2 temporal, 3 open-domain, 4 single-hop. Category 5
   (adversarial) has no gold answer in the released file and is left out.
-- `--resume <answers.jsonl>` keeps the finished conversations of an earlier run as they are.
+- `--resume <answers.jsonl>` keeps every question an earlier run answered and asks only the
+  others, such as one whose recall failed; `kept` in the summary lists them as
+  `[arm, conversation, question index]`. A line that does not parse is skipped, so that question
+  is asked again. A conversation with questions left is stored again (a tool reuses its stored
+  history).
 - `--budget <usd>` stops before a conversation whose estimated cost would pass the amount. The
   estimate uses `--price` for the reader and `--per-record` for a tool storing one record.
 - `--workers N` is the number of reader calls in flight. Keep it at 2 with the `full` arm.
@@ -100,6 +114,46 @@ Outputs, under `runs/<name>/` (not committed):
 - `retrieved.jsonl`: the texts and source ids each arm handed over (not for `none` and `full`).
 - `summary.json`: the settings, token usage, estimated cost, failures, and scores per arm.
 - `judged.jsonl` and its `summary.json` from `judge`.
+
+## LongMemEval-S
+
+`run.sh longmemeval` runs LongMemEval-S (500 questions, each with its own history of about 50
+sessions) the way the official evaluation does, with the same arms:
+
+1. For each arm and question, store that question's history afresh, one record per turn
+   (`<session date> | <role>: <content>`, the session date plus one second per turn).
+2. Ask the memory for `k` texts (default 20) with the question.
+3. The reader answers with the official prompt for retrieved history without chain of thought
+   (`Current Date` is the question's date; temperature 0, at most 500 tokens).
+4. The judge labels the answer with the official prompt for the question's type, or the
+   abstention prompt for `_abs` questions (temperature 0, at most 10 tokens); the answer is
+   correct when the reply contains "yes".
+
+The prompts and settings are copied from [xiaowu0162/LongMemEval](https://github.com/xiaowu0162/LongMemEval)
+(MIT), `src/generation/run_generation.py` and `src/evaluation/evaluate_qa.py`. Two deviations are
+recorded in each summary: the backends send a short system message, and the history is the texts
+the arm handed over, one line per turn, instead of the official JSON per session.
+
+The data comes from the harness bench cache (`uv run harness bench fetch --dataset longmemeval-s`),
+checked against its sha256 before every run; `--data` reads another file instead.
+
+```bash
+# Twenty questions, no memory and the whole history, with a local reader and a local judge.
+EXTBENCH_JUDGE_BASE_URL=http://127.0.0.1:8081/v1 tools/extbench/run.sh longmemeval \
+  --model openai:qwen --judge-model openai:gemma --questions 20 --price 0,0 \
+  --arm none --arm full
+```
+
+- The judge's endpoint is `EXTBENCH_JUDGE_BASE_URL` / `EXTBENCH_JUDGE_API_KEY`, each falling back
+  to the reader's, so the two can be different local servers. A judge from another model family
+  than the reader avoids a model grading its own answers.
+- `--types`, `--only`, `--questions N` make a run small; `--resume`, `--budget`, `--per-record`,
+  `--price` work as for LoCoMo. `--price 0,0` for local models.
+- `summary.json` reports accuracy overall, per question type (abstention questions counted in
+  their type, as the official script does), for abstention questions alone, and evidence recall
+  over the turns the dataset marks `has_answer`.
+- Storing is the expensive part: about 500 turns per question, so 250,000 records per tool over
+  the whole set.
 
 ## Results of the first full run (18 to 20 November 2026)
 
