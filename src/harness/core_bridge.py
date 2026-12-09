@@ -24,7 +24,9 @@ from harness.core_embedding import QwenEmbedder
 
 # The harness has no org scope, and "team" sees what `can_see` allows: own records and the team's.
 _QUERY_SCOPE = "team"
-_KINDS: dict[str, Kind] = {"agent_record": "record", "ci_result": "outcome", "human_confirm": "human_confirm", "commit": "commit"}
+# A human confirmation goes in as an outcome: the server writes a person's verdict that way
+# (`cortex-mem review`) and marks authority with `signal`, so the bridge scores the server's path.
+_KINDS: dict[str, Kind] = {"agent_record": "record", "ci_result": "outcome", "human_confirm": "outcome", "commit": "commit"}
 
 
 def _core_commit() -> str:
@@ -49,7 +51,7 @@ def to_core_event(event: Event) -> CoreEvent:
         The core event; `meta` becomes `conditions`.
     """
     kind = _KINDS[event.kind]
-    if kind in ("outcome", "human_confirm") and not event.refs:
+    if kind == "outcome" and not event.refs:
         kind = "record"
     return CoreEvent(
         id=event.id,
