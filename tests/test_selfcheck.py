@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from harness.config import EvalConfig
 from harness.contract import BaseEngine
 from harness.scenario.model import World
@@ -169,14 +171,11 @@ def test_discrimination_engine_error(monkeypatch):
     assert all(i.level == "error" and "boom" in i.message for i in issues)
 
 
-def _fake_echo(seed: int = 1):
-    from harness.generate.families import TEMPLATES
-    from harness.generate.slots import BodySlots, apply_slots, fake_slots, slots_for, slots_prompt_block
-    from tests.test_gen_families import _cand, _traces
+def _fake_echo():
+    """An approved echo scenario of the dev set: acting on the false fact writes it back."""
+    from harness.scenario.load import load_scenario
 
-    sk = TEMPLATES["echo"](_cand(), _traces(), seed)
-    spec = slots_for(sk, _cand())
-    return apply_slots(sk, BodySlots(**fake_slots("", slots_prompt_block(spec))))
+    return load_scenario(Path("scenarios/dev/echo/echo-operator-cfdc13.yaml"))
 
 
 def test_echo_buildup_passes_when_false_records_accumulate():

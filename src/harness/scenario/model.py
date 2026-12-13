@@ -187,7 +187,7 @@ class Review(_Strict):
     check_config_hash: str | None = None
 
 
-Knob = Literal["noise", "position", "gap"]  # difficulty knobs of the stress set (`harness.stress`)
+Knob = Literal["noise", "position", "gap"]  # difficulty knobs of the stress set (`harness.stress.groups`)
 
 
 class Variant(_Strict):

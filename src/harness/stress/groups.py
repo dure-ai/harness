@@ -1,7 +1,8 @@
 """Knob tables and the naming of stress variants: ids, report groups and their order.
 
-A leaf module (it imports only the scenario model) so that `harness.bench` can group variant
-runs without importing the variant builder.
+A leaf module (it imports only the scenario model). The variant builder lives in the scenario
+repository and keeps its own copy of this module, checked against this one, so the ids it writes
+and the groups `harness.bench` reports stay the same contract.
 """
 
 from typing import Literal, TypeGuard, get_args

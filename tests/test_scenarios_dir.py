@@ -526,3 +526,36 @@ def test_every_committed_scenario_file_writes_its_times_as_the_schema_asks():
     times = {t for path in files for t in _times(load_yaml(path.read_text(encoding="utf-8")))}
     assert files and times
     assert sorted(t for t in times if not _schema_accepts_time(TIMESTAMP_PATTERN, t)) == []
+
+
+# Modules that moved to the scenario repository: generation, review, migration and the stress
+# variant builder. Only the naming contract (`harness.stress.groups`) stays.
+MOVED = ("harness.generate", "harness.review", "harness.scenario.migrate", "harness.stress.build",
+         "harness.stress.noise", "harness.stress.variant")
+
+
+def _imported_names(path: Path) -> set[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names |= {alias.name for alias in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            names.add(node.module)
+            names |= {f"{node.module}.{alias.name}" for alias in node.names}
+    return names
+
+
+def test_nothing_imports_the_moved_modules():
+    offenders = [
+        f"{path.relative_to(REPO)}: {name}"
+        for top in ("src", "tests", "tools", "experiments", "scripts")
+        if (REPO / top).is_dir()
+        for path in sorted((REPO / top).rglob("*.py"))
+        for name in sorted(_imported_names(path))
+        if any(name == m or name.startswith(m + ".") for m in MOVED)
+    ]
+    assert offenders == []
+    for module in MOVED:
+        where = REPO / "src" / Path(*module.split("."))
+        assert not where.exists() and not where.with_suffix(".py").exists(), module

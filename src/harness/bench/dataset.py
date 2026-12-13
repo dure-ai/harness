@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
-from harness.generate.config import cache_root
+from harness.cache import cache_root
 from harness.scenario.model import Scenario
 
 _CHUNK = 1 << 20

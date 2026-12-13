@@ -330,13 +330,13 @@ def test_provenance_not_in_engine_events(tmp_path):
         assert "acme/shop" not in q and "provenance" not in q
 
 
-def test_core_cli_imports_without_gen_deps():
+def test_core_cli_imports_without_generation_deps():
+    """The generation dependencies left with the generator; the CLI must not need them back."""
     code = (
         "import sys\n"
         "for n in ('anthropic', 'openai', 'pyarrow', 'huggingface_hub'):\n"
         "    sys.modules[n] = None\n"
         "import harness.cli\n"
-        "import harness.generate.config\n"
     )
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
