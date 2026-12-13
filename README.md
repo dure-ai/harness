@@ -498,4 +498,4 @@ basedpyright는 `.basedpyright/baseline.json`에 적힌 기존 경고만 넘어�
 
 ## 라이선스
 
-[Apache License 2.0](LICENSE)
+[Apache License 2.0](LICENSE). 다른 프로젝트에서 가져온 부분과 그 라이선스는 [NOTICE](NOTICE)에 적었습니다.

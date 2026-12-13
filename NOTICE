@@ -1,0 +1,20 @@
+dure-ai harness
+Copyright 2026 The dure-ai authors
+
+The reader prompts and the answer scoring in tools/extbench/extbench/locomo.py are
+taken from LoCoMo (https://github.com/snap-research/locomo, task_eval/), released
+under the Creative Commons Attribution-NonCommercial 4.0 International License.
+These portions are not covered by the Apache License, Version 2.0, and may not be
+used for commercial purposes.
+
+The reader and judge prompts in tools/extbench/extbench/longmemeval.py are taken
+from LongMemEval (https://github.com/xiaowu0162/LongMemEval), Copyright (c) 2024
+Di Wu, released under the MIT License.
+
+The scenario sets under scenarios/dev/, the generation logs under
+docs/generation/ and the experiment inputs under experiments/llm_consumer/ contain
+text derived from Open-SWE-Traces
+(https://huggingface.co/datasets/nvidia/Open-SWE-Traces) by NVIDIA, released under
+the Creative Commons Attribution 4.0 International License. Each scenario lists the
+software repositories its text comes from, with their licenses, under
+provenance.source_repos.
