@@ -69,9 +69,10 @@ def test_human_confirm_without_refs_is_standalone_evidence():
     assert (core.kind, core.signal) == ("record", "human")
 
 
-def test_human_confirm_with_refs_stays_human_confirm():
+def test_human_confirm_with_refs_goes_in_as_the_outcome_the_server_writes():
+    # cortex-mem review writes a person's verdict as an outcome with signal "human".
     core = to_core_event(event(kind="human_confirm", signal="human", outcome="success", refs=("e0",)))
-    assert (core.kind, core.refs) == ("human_confirm", ("e0",))
+    assert (core.kind, core.signal, core.refs) == ("outcome", "human", ("e0",))
 
 
 def test_commit_stays_commit():

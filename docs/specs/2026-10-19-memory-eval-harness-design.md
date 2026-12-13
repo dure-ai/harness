@@ -171,7 +171,7 @@ MCP 연결은 v0.1에 넣지 않는다. 가상 시계와 초기화가 MCP 도구
   | `agent_record` | `record` | `signal="self"` |
   | `ci_result` (앞선 기록을 판정) | `outcome` | 시나리오에 `refs`(판정 대상 id)를 적는다 |
   | `ci_result` (단독 증거) | `record` | `signal="test"`, `outcome` 유지 |
-  | `human_confirm` (앞선 기록을 판정) | `human_confirm` | 시나리오에 `refs`를 적는다 |
+  | `human_confirm` (앞선 기록을 판정) | `outcome` | 시나리오에 `refs`를 적는다. 서버(`cortex-mem review`)가 사람 판정을 쓰는 모양과 같게, 권한은 `signal`로 남긴다(12/9, [#81](https://github.com/dure-ai/harness/issues/81)) |
   | `human_confirm` (단독 증거) | `record` | `signal="human"`, `outcome` 유지 |
   | `commit` | `commit` | |
   | 문서 근거 | `record` | `signal="doc"` |
