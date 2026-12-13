@@ -188,7 +188,7 @@ PYTHONPATH=. uv run harness run --scenarios scenarios/examples --include-drafts 
 |---|---|
 | 0 | 성공 |
 | 1 | 시나리오 오류(로드 실패, 검증 오류, id 중복, 승인 뒤 고친 파일 `approved_content_changed`, 새 도구가 만든 파일을 손으로 승인해 해시가 없는 `approved_hash_missing`) 또는 자가 검증 실패. `review set ... approved`가 막힌 경우(자동 검증 오류·`too_easy`, `labels_changed_outside_review`)와 id가 없거나 여럿인 `review` 명령도 1 |
-| 2 | 사용법 문제: 경로 없음, 평가할(승인된) 시나리오 없음, 설정 파일 오류, 엔진을 만들 수 없음 |
+| 2 | 사용법 문제: 경로 없음, 평가할(승인된) 시나리오 없음, 설정 파일 오류, 엔진을 만들 수 없음, `--scenarios-dir`의 매니페스트를 읽을 수 없거나 세트와 맞지 않음 |
 
 후보 엔진은 실행 전에 한 번씩 만들어 보고, 여기서 실패하면 아무것도 돌리지 않고 2로 끝납니다. 그 뒤 첫 시나리오에서 실패하면 다른 실패처럼 기록되고 리포트는 남습니다.
 
@@ -203,6 +203,20 @@ PYTHONPATH=. uv run harness run --scenarios scenarios/examples --include-drafts 
 평가에는 `approved`만 들어갑니다. 초안을 넣으려면 `--include-drafts`를 줍니다(`rejected`는 항상 제외).
 
 **예시(`scenarios/examples/`)는 스모크 테스트 전용이며 발표 수치에 쓰지 않습니다.**
+
+### 레포 밖 시나리오 세트 (`--scenarios-dir`)
+
+시나리오 저장소 체크아웃의 세트는 `--scenarios` 대신 `--scenarios-dir`로 줍니다(환경 변수 `HARNESS_SCENARIOS_DIR`도 됩니다. `--scenarios`를 주면 환경 변수는 쓰지 않습니다). `selfcheck`, `run`, `seeds`가 받습니다. 하네스는 그 저장소를 패키지로 설치하지 않고, 시나리오 YAML 형식과 매니페스트 파일만 공유합니다.
+
+```bash
+uv run harness run --scenarios-dir <checkout>/scenarios/dev --out runs
+```
+
+- 하네스는 그 폴더와 상위 폴더에서 `scenarios-manifest.json`을 찾습니다. 가장 가까운 것을 쓰고, `.git`이 있는 체크아웃 최상위에서 멈춥니다.
+- 매니페스트의 `scenario_set_sha256`은 그 폴더의 승인된 파일만으로 낸 세트 해시(리포트의 `scenario_set_hash`와 같은 계산, 경로는 그 폴더 기준)이고, `approved_count`는 승인된 파일 수입니다. 둘 중 하나라도 다르면 종료 코드 2로 멈춥니다. 초안은 매니페스트 밖이라 `--include-drafts`로 더할 수 있습니다.
+- 매니페스트가 없으면 경고를 내고 그대로 돌립니다.
+- 매니페스트는 `uv run harness scenario manifest <폴더> --set-name <이름>`이 출력합니다.
+- 공유 형식은 버전이 붙은 JSON Schema로 [`schemas/`](schemas)에 있습니다(`scenario-1.0.schema.json`, `scenarios-manifest-1.0.schema.json`). 모델에서 만든 파일이라 직접 고치지 않고 `uv run python -m harness.scenario.schema schemas`로 다시 만듭니다. 시험이 어긋남을 잡습니다.
 
 ## 시나리오 초안 만들기
 

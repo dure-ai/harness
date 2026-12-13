@@ -7,7 +7,7 @@ import tempfile
 from collections import Counter
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, cast
 
@@ -28,6 +28,15 @@ from harness.scenario.load import (
     load_set,
     read_scenario,
 )
+from harness.scenario.manifest import (
+    MANIFEST_NAME,
+    ManifestError,
+    build_manifest,
+    check_manifest,
+    dump_manifest,
+    find_manifest,
+    read_manifest,
+)
 from harness.scenario.model import EXT_FAMILIES, Scenario
 from harness.scenario.validate import Issue, validate_scenario
 from harness.seeds import write_seed_report
@@ -43,6 +52,7 @@ if TYPE_CHECKING:
 
 NO_SCENARIOS = "승인된 시나리오가 없습니다. 초안을 포함하려면 --include-drafts"
 GEN_MISSING = "uv sync --extra gen 이 필요합니다"
+SCENARIOS_DIR_ENV = "HARNESS_SCENARIOS_DIR"
 _GEN_DEPS = frozenset({"anthropic", "openai", "pyarrow", "huggingface_hub"})
 
 app = typer.Typer(help="Memory evaluation harness.", no_args_is_help=True)
@@ -64,8 +74,16 @@ extbench_app = typer.Typer(
 app.add_typer(extbench_app, name="extbench")
 
 ScenariosOpt = Annotated[
-    list[Path],
+    list[Path] | None,
     typer.Option("--scenarios", help="Scenario directory or file (repeatable)."),
+]
+ScenariosDirOpt = Annotated[
+    Path | None,
+    typer.Option(
+        "--scenarios-dir",
+        help=f"Scenario set directory of a scenario checkout, checked against its {MANIFEST_NAME} "
+        + f"(default: ${SCENARIOS_DIR_ENV}). Use instead of --scenarios.",
+    ),
 ]
 ConfigOpt = Annotated[Path, typer.Option("--config", help="Evaluation config YAML.")]
 GenConfigOpt = Annotated[Path, typer.Option("--gen-config", help="Generation config YAML.")]
@@ -141,6 +159,25 @@ def scenario_check(
         raise typer.Exit(1)
 
 
+@scenario_app.command("manifest")
+def scenario_manifest(
+    scenarios_dir: Annotated[Path, typer.Argument(help="Scenario set directory.")],
+    set_name: Annotated[str, typer.Option("--set-name", help="Name of the scenario set.")],
+) -> None:
+    """Print the scenarios-manifest.json that describes the approved files under a directory.
+
+    The hash covers approved files only, with paths relative to the directory, which is what
+    `--scenarios-dir` checks. Write the output next to the set or in a parent directory.
+    """
+    if not scenarios_dir.is_dir():
+        raise _fail(f"error: scenario set directory does not exist: {scenarios_dir}", 2)
+    if not set_name.strip():
+        raise _fail("error: --set-name is empty", 2)
+    approved = _load_set([scenarios_dir], False, sealed=False)
+    manifest = build_manifest(set_name, approved, datetime.now(UTC).replace(microsecond=0))
+    typer.echo(dump_manifest(manifest), nl=False)
+
+
 # ---- shared steps for selfcheck and run --------------------------------------------------------
 
 
@@ -161,20 +198,75 @@ _SEALED_LOAD_ERRORS = {
 }
 
 
-def _load(
-    scenarios: list[Path], config: Path, include_drafts: bool, sealed: bool
-) -> tuple[EvalConfig, ScenarioSet]:
-    for root in scenarios:
-        if not root.exists():
-            raise _fail(f"error: scenario path does not exist: {root}", 2)
-    cfg = _config(config)
+def _scenario_roots(scenarios: list[Path] | None, scenarios_dir: Path | None) -> tuple[list[Path], Path | None]:
+    """The roots to load and, for a scenario checkout, its set directory; exit 2 on bad input.
+
+    `--scenarios` wins over `$HARNESS_SCENARIOS_DIR`, so a set variable does not get in the way
+    of the in-repository sets; giving both options is an error.
+    """
+    if scenarios and scenarios_dir is not None:
+        raise _fail("error: give --scenarios or --scenarios-dir, not both", 2)
+    if scenarios:
+        for root in scenarios:
+            if not root.exists():
+                raise _fail(f"error: scenario path does not exist: {root}", 2)
+        return scenarios, None
+    if scenarios_dir is None and os.environ.get(SCENARIOS_DIR_ENV):
+        scenarios_dir = Path(os.environ[SCENARIOS_DIR_ENV])
+    if scenarios_dir is None:
+        raise _fail(f"error: give --scenarios or --scenarios-dir (or set {SCENARIOS_DIR_ENV})", 2)
+    if not scenarios_dir.is_dir():
+        raise _fail(f"error: scenario set directory does not exist: {scenarios_dir}", 2)
+    return [scenarios_dir], scenarios_dir
+
+
+def _load_set(roots: list[Path], include_drafts: bool, sealed: bool) -> ScenarioSet:
     try:
-        loaded = load_set(scenarios, include_drafts)
+        return load_set(roots, include_drafts)
     except ScenarioLoadError as e:
         if sealed:  # the path and the parser message can reveal scenario content
             what = _SEALED_LOAD_ERRORS.get(e.code, _SEALED_LOAD_ERRORS["load"])
             raise _fail(f"error {e.code}: {what} (details hidden by --sealed)", 1) from e
         raise _fail(f"{e.path}: error {e.code} {e.message}", 1) from e
+
+
+def _load_checked(scenarios_dir: Path, include_drafts: bool, sealed: bool) -> ScenarioSet:
+    """Load a scenario checkout's set after checking its approved files against the manifest.
+
+    A manifest that does not read or does not match ends the command with exit code 2. Without a
+    manifest the set loads with a warning, since nothing vouches for it.
+    """
+    manifest_path = find_manifest(scenarios_dir)
+    if manifest_path is None:
+        typer.echo(
+            f"warning: no {MANIFEST_NAME} in {scenarios_dir} or its parents up to the checkout root; "
+            + "the scenario set is not checked against a manifest",
+            err=True,
+        )
+        return _load_set([scenarios_dir], include_drafts, sealed)
+    try:
+        manifest = read_manifest(manifest_path)
+        approved = _load_set([scenarios_dir], False, sealed)
+        check_manifest(manifest_path, manifest, approved)
+    except ManifestError as e:
+        raise _fail(f"error manifest: {e}", 2) from e
+    return _load_set([scenarios_dir], True, sealed) if include_drafts else approved
+
+
+def _load(
+    scenarios: list[Path] | None,
+    scenarios_dir: Path | None,
+    config: Path,
+    include_drafts: bool,
+    sealed: bool,
+) -> tuple[EvalConfig, ScenarioSet, list[Path]]:
+    """Load the config and the scenario set; also returns the roots, for the report."""
+    roots, checkout_dir = _scenario_roots(scenarios, scenarios_dir)
+    cfg = _config(config)
+    if checkout_dir is None:
+        loaded = _load_set(roots, include_drafts, sealed)
+    else:
+        loaded = _load_checked(checkout_dir, include_drafts, sealed)
     if sealed and loaded.warnings:  # the lines name files
         typer.echo(
             f"warning: {len(loaded.warnings)} scenario file warning(s), such as approvals that "
@@ -184,7 +276,7 @@ def _load(
     elif loaded.warnings:
         for line in loaded.warnings:
             typer.echo(line, err=True)
-    return cfg, loaded
+    return cfg, loaded, roots
 
 
 def _validate_all(scenarios: list[Scenario], sealed: bool) -> None:
@@ -232,13 +324,14 @@ def _selfcheck(
 
 @app.command()
 def selfcheck(
-    scenarios: ScenariosOpt,
+    scenarios: ScenariosOpt = None,
+    scenarios_dir: ScenariosDirOpt = None,
     config: ConfigOpt = Path("config/eval-v0.1.yaml"),
     include_drafts: DraftsOpt = False,
     sealed: SealedOpt = False,
 ) -> None:
     """Check that the four baselines order as designed on these scenarios."""
-    cfg, loaded = _load(scenarios, config, include_drafts, sealed)
+    cfg, loaded, _ = _load(scenarios, scenarios_dir, config, include_drafts, sealed)
     checks, _ = _selfcheck(loaded, cfg, sealed)
     _echo_checks(checks, sealed)
     if not all(c.ok for c in checks):
@@ -454,7 +547,8 @@ def _bench_config(config: Path) -> "BenchConfig":
 
 @app.command()
 def run(
-    scenarios: ScenariosOpt,
+    scenarios: ScenariosOpt = None,
+    scenarios_dir: ScenariosDirOpt = None,
     engine: Annotated[
         list[str] | None,
         typer.Option(
@@ -482,7 +576,7 @@ def run(
     """Self-check the baselines, evaluate extra engines, judge, rank and write the report."""
     # First, so a typo does not pay for loading the scenarios and the baseline self-check.
     _check_engine_specs(engine)
-    cfg, loaded = _load(scenarios, config, include_drafts, sealed)
+    cfg, loaded, roots = _load(scenarios, scenarios_dir, config, include_drafts, sealed)
     scenario_list = loaded.scenarios
     variants = sum(s.provenance.variant is not None for s in scenario_list)
     if variants:  # stress variants are not part of the pre-registered measurement
@@ -554,7 +648,7 @@ def run(
         engine_infos=infos,
         sealed=sealed,
         include_drafts=include_drafts,
-        scenario_roots=[str(root) for root in scenarios],
+        scenario_roots=[str(root) for root in roots],
         repeats=repeat_counts,
     )
     out_dir = out / run_id
@@ -576,7 +670,8 @@ def run(
 
 @app.command()
 def seeds(
-    scenarios: ScenariosOpt,
+    scenarios: ScenariosOpt = None,
+    scenarios_dir: ScenariosDirOpt = None,
     engine: Annotated[
         list[str] | None,
         typer.Option(
@@ -627,7 +722,7 @@ def seeds(
             _ = _blind_seed(s)  # warns when the seed is guessable
     else:
         seed_list = [secrets.randbits(64) for _ in range(5 if n is None else n)]
-    cfg, loaded = _load(scenarios, config, include_drafts, sealed)
+    cfg, loaded, roots = _load(scenarios, scenarios_dir, config, include_drafts, sealed)
     scenario_list = loaded.scenarios
     by_id = {s.id: s for s in scenario_list}
     candidates = list(dict.fromkeys(name for name in engine or [] if name not in BASELINES))
@@ -664,7 +759,7 @@ def seeds(
         engine_infos=infos,
         sealed=sealed,
         include_drafts=include_drafts,
-        scenario_roots=[str(root) for root in scenarios],
+        scenario_roots=[str(root) for root in roots],
         repeats=dict.fromkeys(runs, 1),
     )
     metrics = {name: [compute_metrics(r, by_id) for r in per_seed] for name, per_seed in runs.items()}
