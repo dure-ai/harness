@@ -2,9 +2,10 @@
 
 A scenario set can live outside this repository (`harness run --scenarios-dir`). The harness
 then has no package dependency on it; the only contract is the scenario YAML format and this
-manifest. A checkout puts `scenarios-manifest.json` in the set's directory or, inside a checkout
-(a directory holding `.git`), in one of its parents up to the checkout root. The harness refuses to
-evaluate a set whose files do not hash to the manifest's `scenario_set_sha256`.
+manifest. A checkout puts `scenarios-manifest.json` in the set's directory or in one of its
+parents. The search goes up to the nearest directory holding `.git`, which for a copy without its
+own `.git` inside another repository is that repository's root. The harness refuses to evaluate a
+set whose files do not hash to the manifest's `scenario_set_sha256`.
 
 The hash is `ScenarioSet.hash` of the approved files only (`load_set(..., include_drafts=False)`)
 with paths relative to the directory given to `--scenarios-dir`. Drafts may be added to a run,
@@ -16,13 +17,13 @@ from datetime import datetime
 from pathlib import Path
 from typing import ClassVar, Literal, cast
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 
 from harness.scenario.load import ScenarioSet
 
 MANIFEST_NAME = "scenarios-manifest.json"
 MANIFEST_VERSION = "1.0"
-# A directory holding this marks a checkout's root; the manifest search stops there.
+# The manifest search stops at the nearest directory holding this.
 CHECKOUT_MARKER = ".git"
 
 
@@ -42,19 +43,10 @@ class Manifest(BaseModel):
     model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid", frozen=True, title="ScenariosManifest")
 
     schema_version: Literal["1.0"]
-    set_name: str = Field(min_length=1)
+    set_name: str = Field(min_length=1, pattern=r"\S")
     created_at: AwareDatetime
     approved_count: int = Field(ge=0)
     scenario_set_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
-
-    # A validator, not a pattern, so the published schema stays as it is; `scenario manifest`
-    # refuses such a name too.
-    @field_validator("set_name")
-    @classmethod
-    def _set_name_not_blank(cls, value: str) -> str:
-        if not value.strip():
-            raise ValueError("set_name is blank")
-        return value
 
 
 class ManifestError(Exception):
@@ -72,7 +64,7 @@ class ManifestError(Exception):
 
 
 def _search_dirs(start: Path) -> list[Path]:
-    """`start` and its parents up to the first one holding `.git`; only `start` outside a checkout."""
+    """`start` and its parents up to the nearest one holding `.git`; only `start` if none does."""
     chain = [start, *start.parents]
     for i, directory in enumerate(chain):
         if (directory / CHECKOUT_MARKER).exists():
@@ -81,10 +73,12 @@ def _search_dirs(start: Path) -> list[Path]:
 
 
 def find_manifest(scenarios_dir: Path) -> Path | None:
-    """The nearest manifest at or above `scenarios_dir`, stopping at the checkout root.
+    """The nearest manifest at or above `scenarios_dir`, stopping at the nearest `.git`.
 
-    Outside a checkout (no parent holds `.git`) only the directory itself is searched, so an
-    unrelated manifest higher up is never picked.
+    With no `.git` at or above `scenarios_dir`, only the directory itself is searched. A copy
+    without its own `.git` placed inside another repository (an unpacked archive, say) is searched
+    up to that repository's root, so a manifest there can be picked; its hash then does not
+    match and the command stops with exit code 2.
 
     Args:
         scenarios_dir: The scenario set directory.
@@ -102,8 +96,10 @@ def find_manifest(scenarios_dir: Path) -> Path | None:
 def read_manifest(path: Path) -> Manifest:
     """Parse and validate a manifest file.
 
-    Validation is strict, as the published schema is: a count written as a string or a boolean,
-    or a time written as a number, is refused rather than converted.
+    Validation is strict, so the reader is never looser than the published schema: a count
+    written as a string or a boolean, or a time written as a number, is refused rather than
+    converted. It can be stricter: the schema's `date-time` format is only an annotation, while
+    the reader requires a time with a UTC offset.
 
     Raises:
         ManifestError: If the file does not read as a JSON object, has another schema_version,

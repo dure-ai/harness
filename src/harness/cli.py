@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, cast
 
 import typer
+from pydantic import ValidationError
 from rich.console import Console
 
 from harness.config import EvalConfig, config_hash, load_config
@@ -20,7 +21,7 @@ from harness.contract import BaseEngine, EngineInfo
 from harness.engines import BASELINES, OSS_ENGINES, make_engine
 from harness.metrics import compute_metrics, flip_rate
 from harness.replay import DEFAULT_BLIND_KEY, ScenarioRun, blind_key, error_kind_of, run_scenario
-from harness.report import RunMeta, harness_version, jsonable, machine_info, write_report
+from harness.report import ApprovedSet, RunMeta, harness_version, jsonable, machine_info, write_report
 from harness.scenario.load import (
     ScenarioLoadError,
     ScenarioSet,
@@ -31,7 +32,6 @@ from harness.scenario.load import (
 )
 from harness.scenario.manifest import (
     MANIFEST_NAME,
-    Manifest,
     ManifestError,
     build_manifest,
     check_manifest,
@@ -55,6 +55,7 @@ if TYPE_CHECKING:
 NO_SCENARIOS = "승인된 시나리오가 없습니다. 초안을 포함하려면 --include-drafts"
 GEN_MISSING = "uv sync --extra gen 이 필요합니다"
 SCENARIOS_DIR_ENV = "HARNESS_SCENARIOS_DIR"
+NO_SET_DIR = "error: scenario set directory does not exist: {path}"
 _GEN_DEPS = frozenset({"anthropic", "openai", "pyarrow", "huggingface_hub"})
 
 app = typer.Typer(help="Memory evaluation harness.", no_args_is_help=True)
@@ -172,13 +173,14 @@ def scenario_manifest(
     `--scenarios-dir` checks. Write the output next to the set or in a parent directory.
     """
     if not scenarios_dir.is_dir():
-        raise _fail(f"error: scenario set directory does not exist: {scenarios_dir}", 2)
-    if not set_name.strip():
-        raise _fail("error: --set-name is empty", 2)
+        raise _fail(NO_SET_DIR.format(path=scenarios_dir), 2)
     approved = _load_set([scenarios_dir], False, sealed=False)
     for line in approved.warnings:  # the manifest vouches for these files, so show what is off
         typer.echo(line, err=True)
-    manifest = build_manifest(set_name, approved, datetime.now(UTC).replace(microsecond=0))
+    try:  # the model holds the set_name rule, so the command and the reader cannot disagree
+        manifest = build_manifest(set_name, approved, datetime.now(UTC).replace(microsecond=0))
+    except ValidationError as e:
+        raise _fail(f"error: --set-name {set_name!r} does not fit the manifest schema", 2) from e
     typer.echo(dump_manifest(manifest), nl=False)
 
 
@@ -215,12 +217,14 @@ def _scenario_roots(scenarios: list[Path] | None, scenarios_dir: Path | None) ->
             if not root.exists():
                 raise _fail(f"error: scenario path does not exist: {root}", 2)
         return scenarios, None
-    if scenarios_dir is None and os.environ.get(SCENARIOS_DIR_ENV):
+    from_env = scenarios_dir is None and bool(os.environ.get(SCENARIOS_DIR_ENV))
+    if from_env:
         scenarios_dir = Path(os.environ[SCENARIOS_DIR_ENV])
     if scenarios_dir is None:
         raise _fail(f"error: give --scenarios or --scenarios-dir (or set {SCENARIOS_DIR_ENV})", 2)
     if not scenarios_dir.is_dir():
-        raise _fail(f"error: scenario set directory does not exist: {scenarios_dir}", 2)
+        source = f" (from ${SCENARIOS_DIR_ENV})" if from_env else ""
+        raise _fail(NO_SET_DIR.format(path=scenarios_dir) + source, 2)
     return [scenarios_dir], scenarios_dir
 
 
@@ -234,12 +238,12 @@ def _load_set(roots: list[Path], include_drafts: bool, sealed: bool) -> Scenario
         raise _fail(f"{e.path}: error {e.code} {e.message}", 1) from e
 
 
-def _load_checked(scenarios_dir: Path, include_drafts: bool, sealed: bool) -> tuple[ScenarioSet, Manifest | None]:
+def _load_checked(scenarios_dir: Path, include_drafts: bool, sealed: bool) -> tuple[ScenarioSet, ApprovedSet | None]:
     """Load a scenario checkout's set after checking its approved files against the manifest.
 
     A manifest that does not read or does not match ends the command with exit code 2. Without a
     manifest the set loads with a warning, since nothing vouches for it; the report records that
-    the set was not verified. Returns the set and the manifest it was verified against, if any.
+    the set was not verified. Returns the set and, if it was verified, what the manifest vouches for.
     """
     manifest_path = find_manifest(scenarios_dir)
     if manifest_path is None:
@@ -255,24 +259,25 @@ def _load_checked(scenarios_dir: Path, include_drafts: bool, sealed: bool) -> tu
         check_manifest(manifest_path, manifest, approved, scenarios_dir)
     except ManifestError as e:
         raise _fail(f"error manifest: {e}", 2) from e
-    return (_load_set([scenarios_dir], True, sealed) if include_drafts else approved), manifest
+    loaded = _load_set([scenarios_dir], True, sealed) if include_drafts else approved
+    return loaded, ApprovedSet(manifest.scenario_set_sha256, manifest.approved_count)
 
 
 @dataclass(frozen=True)
 class _Loaded:
-    """What `_load` read: the config, the set, and for the report its roots and manifest.
+    """What `_load` read: the config, the set, and for the report its roots and approved set.
 
     Attributes:
         cfg: The evaluation config.
         scenarios: The scenario set.
         roots: The directories or files the set was loaded from.
-        manifest: The manifest the approved files were verified against, or None.
+        approved: What the manifest vouched for, when the set was verified against one.
     """
 
     cfg: EvalConfig
     scenarios: ScenarioSet
     roots: list[Path]
-    manifest: Manifest | None
+    approved: ApprovedSet | None
 
 
 def _load(
@@ -285,11 +290,11 @@ def _load(
     """Load the config and the scenario set."""
     roots, checkout_dir = _scenario_roots(scenarios, scenarios_dir)
     cfg = _config(config)
-    manifest: Manifest | None = None
+    approved: ApprovedSet | None = None
     if checkout_dir is None:
         loaded = _load_set(roots, include_drafts, sealed)
     else:
-        loaded, manifest = _load_checked(checkout_dir, include_drafts, sealed)
+        loaded, approved = _load_checked(checkout_dir, include_drafts, sealed)
     if sealed and loaded.warnings:  # the lines name files
         typer.echo(
             f"warning: {len(loaded.warnings)} scenario file warning(s), such as approvals that "
@@ -299,7 +304,7 @@ def _load(
     elif loaded.warnings:
         for line in loaded.warnings:
             typer.echo(line, err=True)
-    return _Loaded(cfg, loaded, roots, manifest)
+    return _Loaded(cfg, loaded, roots, approved)
 
 
 def _validate_all(scenarios: list[Scenario], sealed: bool) -> None:
@@ -668,9 +673,7 @@ def run(
         harness_version=harness_version(),
         config_hash=config_hash(cfg),
         scenario_set_hash=loaded.hash,
-        manifest_verified=got.manifest is not None,
-        approved_set_hash=None if got.manifest is None else got.manifest.scenario_set_sha256,
-        approved_count=None if got.manifest is None else got.manifest.approved_count,
+        approved=got.approved,
         n_scenarios=len(scenario_list),
         machine=machine_info(),
         engine_infos=infos,
@@ -783,9 +786,7 @@ def seeds(
         harness_version=harness_version(),
         config_hash=config_hash(cfg),
         scenario_set_hash=loaded.hash,
-        manifest_verified=got.manifest is not None,
-        approved_set_hash=None if got.manifest is None else got.manifest.scenario_set_sha256,
-        approved_count=None if got.manifest is None else got.manifest.approved_count,
+        approved=got.approved,
         n_scenarios=len(scenario_list),
         machine=machine_info(),
         engine_infos=infos,

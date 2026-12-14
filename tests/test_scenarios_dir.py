@@ -25,6 +25,8 @@ REPO = Path(__file__).resolve().parents[1]
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 # The scenario repository's top-level module; the harness must run without it.
 SCENARIOS_PACKAGE = "dure_scenarios"
+# Every directory of this repository that holds Python code.
+SOURCE_DIRS = ("src", "tests", "tools", "experiments", "scripts")
 
 
 def checkout(tmp_path: Path) -> Path:
@@ -225,6 +227,20 @@ def test_environment_variable_names_the_directory(tmp_path):
     assert "approved_count is 9" in result.output
 
 
+def test_missing_directory_from_the_environment_says_so(tmp_path):
+    result = selfcheck(env={"HARNESS_SCENARIOS_DIR": str(tmp_path / "missing")})
+    assert result.exit_code == 2
+    assert "scenario set directory does not exist" in result.output
+    assert "(from $HARNESS_SCENARIOS_DIR)" in result.output
+
+
+def test_missing_directory_from_the_option_names_no_variable(tmp_path, monkeypatch):
+    monkeypatch.delenv("HARNESS_SCENARIOS_DIR", raising=False)
+    result = selfcheck("--scenarios-dir", str(tmp_path / "missing"))
+    assert result.exit_code == 2
+    assert "HARNESS_SCENARIOS_DIR" not in result.output
+
+
 def test_scenarios_option_wins_over_the_environment(tmp_path):
     set_dir = checkout(tmp_path)
     write_manifest(set_dir, set_dir, approved_count=9)
@@ -267,6 +283,8 @@ def test_run_records_the_directory_and_the_manifest(tmp_path):
     assert meta["manifest_verified"] is True
     assert (meta["approved_set_hash"], meta["approved_count"]) == (manifest.scenario_set_sha256, 2)
     assert "set_name" not in meta
+    report = Path(result.stdout.strip().splitlines()[-1]).read_text(encoding="utf-8")
+    assert f"매니페스트 검증: 예 (승인 2개, 해시 {manifest.scenario_set_sha256})" in report
 
 
 def test_run_with_drafts_keeps_the_approved_hash(tmp_path):
@@ -308,6 +326,7 @@ def test_seeds_checks_the_manifest(tmp_path):
     write_manifest(set_dir, set_dir, approved_count=9)
     result = runner.invoke(app, ["seeds", "--scenarios-dir", str(set_dir), "--out", str(tmp_path / "out")])
     assert result.exit_code == 2
+    assert "approved_count is 9" in result.output
 
 
 def test_scenario_manifest_command_writes_what_the_check_accepts(tmp_path):
@@ -357,6 +376,8 @@ def test_manifest_schema_shape():
         "approved_count", "created_at", "scenario_set_sha256", "schema_version", "set_name",
     ]
     assert schema["properties"]["schema_version"]["const"] == "1.0"
+    # the reader's blank-name rule is in the schema too, so both refuse the same names
+    assert schema["properties"]["set_name"]["pattern"] == "\\S"
 
 
 def _imported_modules(path: Path) -> set[str]:
@@ -373,7 +394,8 @@ def _imported_modules(path: Path) -> set[str]:
 def test_nothing_imports_the_scenario_package():
     offenders = [
         str(path.relative_to(REPO))
-        for top in ("src", "tests", "tools", "experiments")
+        for top in SOURCE_DIRS
+        if (REPO / top).is_dir()
         for path in sorted((REPO / top).rglob("*.py"))
         if SCENARIOS_PACKAGE in _imported_modules(path)
     ]

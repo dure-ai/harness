@@ -35,6 +35,21 @@ POOLING_CAVEAT = (
 DRAFTS_WARNING = "> ⚠️ 초안 포함 — 발표 수치로 쓰지 않음"
 
 
+@dataclass(frozen=True)
+class ApprovedSet:
+    """The approved files a scenario checkout's manifest vouches for, as checked before the run.
+
+    It holds the manifest's values and not the manifest, so the set name cannot reach a report.
+
+    Attributes:
+        hash: The manifest's `scenario_set_sha256`.
+        count: The manifest's `approved_count`.
+    """
+
+    hash: str
+    count: int
+
+
 @dataclass
 class RunMeta:
     """Run-level facts written to the report header and summary.json.
@@ -45,10 +60,8 @@ class RunMeta:
         harness_version: Short git commit of the harness.
         config_hash: See `config.config_hash`.
         scenario_set_hash: See `ScenarioSet.hash`; it covers what ran, drafts included.
-        manifest_verified: The set's approved files were checked against a scenario checkout's
-            manifest (`--scenarios-dir`). False without a manifest and for `--scenarios`.
-        approved_set_hash: The manifest's hash of the approved files, when verified.
-        approved_count: The manifest's number of approved files, when verified.
+        approved: The approved files checked against a scenario checkout's manifest
+            (`--scenarios-dir`); None without a manifest and for `--scenarios`.
         n_scenarios: Number of scenarios evaluated.
         machine: Platform and Python version.
         engine_infos: Engine name to its self-description.
@@ -63,9 +76,7 @@ class RunMeta:
     harness_version: str
     config_hash: str
     scenario_set_hash: str
-    manifest_verified: bool
-    approved_set_hash: str | None
-    approved_count: int | None
+    approved: ApprovedSet | None
     n_scenarios: int
     machine: str
     engine_infos: dict[str, EngineInfo]
@@ -78,13 +89,20 @@ class RunMeta:
 def run_meta_json(meta: RunMeta) -> dict[str, object]:
     """`meta` as summary.json writes it, before the engine-specific fields are filled in.
 
-    The approved-set fields appear only when the manifest was verified. Under `--sealed` the
-    scenario roots become their count, because paths can name the sealed set; the manifest's
-    set name is never recorded, for the same reason.
+    `approved` is written flat in its place: `manifest_verified`, and when verified
+    `approved_set_hash` and `approved_count`. Under `--sealed` the scenario roots become their
+    count, because paths can name the sealed set; the manifest's set name is never recorded,
+    for the same reason.
     """
-    meta_json = cast(dict[str, object], jsonable(meta))
-    if not meta.manifest_verified:
-        del meta_json["approved_set_hash"], meta_json["approved_count"]
+    meta_json: dict[str, object] = {}
+    for key, value in cast(dict[str, object], jsonable(meta)).items():
+        if key != "approved":
+            meta_json[key] = value
+            continue
+        meta_json["manifest_verified"] = meta.approved is not None
+        if meta.approved is not None:
+            meta_json["approved_set_hash"] = meta.approved.hash
+            meta_json["approved_count"] = meta.approved.count
     if meta.sealed:
         meta_json["n_scenario_roots"] = len(meta.scenario_roots)
         del meta_json["scenario_roots"]
@@ -567,9 +585,9 @@ def _repeated(meta: RunMeta) -> bool:
 
 def manifest_line(meta: RunMeta) -> str:
     """The report line value for the manifest check: no, or yes with the approved count and hash."""
-    if not meta.manifest_verified:
+    if meta.approved is None:
         return "아니오"
-    return f"예 (승인 {meta.approved_count}개, 해시 {meta.approved_set_hash})"
+    return f"예 (승인 {meta.approved.count}개, 해시 {meta.approved.hash})"
 
 
 def _section_head(meta: RunMeta, ids: Mapping[str, str]) -> list[str]:

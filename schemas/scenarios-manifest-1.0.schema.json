@@ -26,6 +26,7 @@
     },
     "set_name": {
       "minLength": 1,
+      "pattern": "\\S",
       "title": "Set Name",
       "type": "string"
     }
