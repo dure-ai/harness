@@ -11,7 +11,7 @@ import pytest
 from cortex_mem.embed import EmbeddingError, HashEmbedder
 from extbench import embedding, memory
 
-T0 = datetime(2023, 5, 8, 13, 56, tzinfo=UTC)
+T0 = datetime(2024, 3, 3, 9, 15, tzinfo=UTC)
 PROMOTE_ALL = "cortex_mem.engines.baseline:PromoteAllEngine"
 LOOPBACK = "http://127.0.0.1:18081/v1"
 
@@ -32,9 +32,9 @@ class FakeTransport:
 
 def records() -> list[memory.Record]:
     lines = [
-        "1:56 pm on 8 May, 2023 | Caroline: I went to a LGBTQ support group yesterday",
-        "1:56 pm on 8 May, 2023 | Melanie: That sounds lovely, how did it go?",
-        "1:56 pm on 8 May, 2023 | Caroline: I am thinking about a career in counseling",
+        "9:15 am on 3 March, 2024 | Dana: I went to a pottery class yesterday",
+        "9:15 am on 3 March, 2024 | Theo: Nice, did you make anything?",
+        "9:15 am on 3 March, 2024 | Dana: I am thinking about opening a bakery",
     ]
     return [memory.Record(f"r{i}", text, text.split("| ")[1].split(":")[0], T0 + timedelta(seconds=i))
             for i, text in enumerate(lines)]
@@ -96,11 +96,11 @@ def test_queries_carry_the_conversation_instruction_once(tmp_path: Path, caches:
     cached = caches(transport, tmp_path / "e.sqlite3")
 
     # Act
-    _ = cached.embed(["what did Caroline research?"], "query")
+    _ = cached.embed(["what did Dana bake?"], "query")
 
     # Assert
     assert transport.calls == [
-        ([f"Instruct: {embedding.QUERY_INSTRUCTION}\nQuery: what did Caroline research?"], "passage")
+        ([f"Instruct: {embedding.QUERY_INSTRUCTION}\nQuery: what did Dana bake?"], "passage")
     ]
 
 
@@ -112,12 +112,12 @@ def test_engine_arm_with_an_embedder_builds_an_index_and_embeds_every_record(tmp
 
     # Act
     mem = memory.make(f"engine:{PROMOTE_ALL}", records(), "ns", tmp_path, cached, settings)
-    handed = mem.recall("career in counseling", 2)
+    handed = mem.recall("opening a bakery", 2)
 
     # Assert
     assert mem.rt.index is not None
     assert {r.text for r in records()} <= set(sent_texts(transport))
-    assert any("counseling" in text for text in handed)
+    assert any("bakery" in text for text in handed)
 
 
 def test_engine_arm_without_an_embedder_runs_with_no_index(tmp_path: Path) -> None:
@@ -126,7 +126,7 @@ def test_engine_arm_without_an_embedder_runs_with_no_index(tmp_path: Path) -> No
 
     # Assert
     assert mem.rt.index is None
-    assert mem.recall("support group", 3)
+    assert mem.recall("pottery class", 3)
 
 
 def test_engine_arm_fails_once_the_embedder_has_failed(tmp_path: Path, caches: Callable[..., embedding.CachedEmbedder]) -> None:
@@ -138,7 +138,7 @@ def test_engine_arm_fails_once_the_embedder_has_failed(tmp_path: Path, caches: C
 
     # Act / Assert
     with pytest.raises(RuntimeError, match="embedding failed"):
-        _ = mem.recall("support group", 3)
+        _ = mem.recall("pottery class", 3)
 
 
 def test_engine_arm_rejects_an_embedder_without_a_threshold(tmp_path: Path, caches: Callable[..., embedding.CachedEmbedder]) -> None:
@@ -277,4 +277,4 @@ def test_an_embedding_failure_fails_only_the_history_it_happened_in(
     second = memory.make(f"engine:{PROMOTE_ALL}", records(), "q2", tmp_path, cached, settings)
 
     # Assert
-    assert second.recall("career in counseling", 2)
+    assert second.recall("opening a bakery", 2)
