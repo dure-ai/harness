@@ -1,16 +1,17 @@
 """Dataset interface and the download cache for external benchmarks."""
 
 import hashlib
+import os
 import urllib.request
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
-from harness.cache import cache_root
 from harness.scenario.model import Scenario
 
 _CHUNK = 1 << 20
+CACHE_ENV = "T5_HARNESS_CACHE"
 
 
 @dataclass(frozen=True)
@@ -65,6 +66,17 @@ class Dataset(Protocol):
 
 class FetchError(Exception):
     """A download failed or did not match its expected size or checksum."""
+
+
+def cache_root() -> Path:
+    """Directory for downloaded data.
+
+    Returns:
+        `$T5_HARNESS_CACHE` if set, else `~/.cache/t5-harness`. The scenario repository's
+        generator reads the same variable, so both tools share one cache.
+    """
+    env = os.environ.get(CACHE_ENV)
+    return Path(env) if env else Path.home() / ".cache" / "t5-harness"
 
 
 def bench_cache(dataset: str) -> Path:

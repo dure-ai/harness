@@ -558,4 +558,5 @@ def test_nothing_imports_the_moved_modules():
     assert offenders == []
     for module in MOVED:
         where = REPO / "src" / Path(*module.split("."))
-        assert not where.exists() and not where.with_suffix(".py").exists(), module
+        # Source files only: git leaves an ignored __pycache__/ behind in an existing checkout.
+        assert not where.with_suffix(".py").exists() and not any(where.rglob("*.py")), module

@@ -7,7 +7,7 @@ from harness.yamlio import dump_yaml
 
 
 def scenario_text(s: Scenario) -> str:
-    """The YAML text of `s`, in the format of `generate.pipeline.draft_text`.
+    """The YAML text of `s`, as a scenario file is written (`Scenario.file_data`).
 
     Args:
         s: The scenario.
