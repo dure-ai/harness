@@ -136,28 +136,31 @@ def check_manifest(path: Path, manifest: Manifest, approved: ScenarioSet, scenar
         scenarios_dir: The directory the set was loaded from; the hash's paths are relative to it.
 
     Raises:
-        ManifestError: If the hash or the approved count differs.
+        ManifestError: If the hash or the approved count differs; its message names every
+            difference, so a reader sees at once whether files were added or removed (both
+            differ) or only changed (the hash alone).
     """
+    problems: list[str] = []
     if approved.hash != manifest.scenario_set_sha256:
         # The manifest does not record the directory it was built for, so a manifest from a
         # parent directory also mismatches when a different directory was passed.
         hint = (
             ""
             if path.resolve().parent == scenarios_dir.resolve()
-            else "; the manifest is in a parent directory; its hash uses paths relative to the "
-            + "directory it was built for, so pass that directory"
+            else " (the manifest is in a parent directory; its hash uses paths relative to the "
+            + "directory it was built for, so pass that directory)"
         )
-        raise ManifestError(
-            path,
+        problems.append(
             f"scenario set hash {approved.hash} does not match the manifest's "
-            + f"scenario_set_sha256 {manifest.scenario_set_sha256}{hint}",
+            + f"scenario_set_sha256 {manifest.scenario_set_sha256}{hint}"
         )
     if len(approved.scenarios) != manifest.approved_count:
-        raise ManifestError(
-            path,
+        problems.append(
             f"{len(approved.scenarios)} approved scenario(s) but the manifest's approved_count "
-            + f"is {manifest.approved_count}",
+            + f"is {manifest.approved_count}"
         )
+    if problems:
+        raise ManifestError(path, "; ".join(problems))
 
 
 def build_manifest(set_name: str, approved: ScenarioSet, created_at: datetime) -> Manifest:

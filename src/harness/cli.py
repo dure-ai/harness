@@ -204,8 +204,13 @@ _SEALED_LOAD_ERRORS = {
 }
 
 
-def _scenario_roots(scenarios: list[Path] | None, scenarios_dir: Path | None) -> tuple[list[Path], Path | None]:
-    """The roots to load and, for a scenario checkout, its set directory; exit 2 on bad input.
+# Where the scenarios come from: the `--scenarios` roots as given (a tuple), or the set directory
+# of a scenario checkout (a Path), which is checked against its manifest.
+_ScenarioSource = tuple[Path, ...] | Path
+
+
+def _scenario_source(scenarios: list[Path] | None, scenarios_dir: Path | None) -> _ScenarioSource:
+    """Resolve `--scenarios`, `--scenarios-dir` and `$HARNESS_SCENARIOS_DIR`; exit 2 on bad input.
 
     `--scenarios` wins over `$HARNESS_SCENARIOS_DIR`, so a set variable does not get in the way
     of the in-repository sets; giving both options is an error.
@@ -216,7 +221,7 @@ def _scenario_roots(scenarios: list[Path] | None, scenarios_dir: Path | None) ->
         for root in scenarios:
             if not root.exists():
                 raise _fail(f"error: scenario path does not exist: {root}", 2)
-        return scenarios, None
+        return tuple(scenarios)
     from_env = scenarios_dir is None and bool(os.environ.get(SCENARIOS_DIR_ENV))
     if from_env:
         scenarios_dir = Path(os.environ[SCENARIOS_DIR_ENV])
@@ -225,7 +230,7 @@ def _scenario_roots(scenarios: list[Path] | None, scenarios_dir: Path | None) ->
     if not scenarios_dir.is_dir():
         source = f" (from ${SCENARIOS_DIR_ENV})" if from_env else ""
         raise _fail(NO_SET_DIR.format(path=scenarios_dir) + source, 2)
-    return [scenarios_dir], scenarios_dir
+    return scenarios_dir
 
 
 def _load_set(roots: list[Path], include_drafts: bool, sealed: bool) -> ScenarioSet:
@@ -276,7 +281,7 @@ class _Loaded:
 
     cfg: EvalConfig
     scenarios: ScenarioSet
-    roots: list[Path]
+    roots: tuple[Path, ...]
     approved: ApprovedSet | None
 
 
@@ -288,13 +293,15 @@ def _load(
     sealed: bool,
 ) -> _Loaded:
     """Load the config and the scenario set."""
-    roots, checkout_dir = _scenario_roots(scenarios, scenarios_dir)
+    source = _scenario_source(scenarios, scenarios_dir)
     cfg = _config(config)
     approved: ApprovedSet | None = None
-    if checkout_dir is None:
-        loaded = _load_set(roots, include_drafts, sealed)
-    else:
-        loaded, approved = _load_checked(checkout_dir, include_drafts, sealed)
+    match source:
+        case Path() as set_dir:
+            roots = (set_dir,)
+            loaded, approved = _load_checked(set_dir, include_drafts, sealed)
+        case tuple() as roots:
+            loaded = _load_set(list(roots), include_drafts, sealed)
     if sealed and loaded.warnings:  # the lines name files
         typer.echo(
             f"warning: {len(loaded.warnings)} scenario file warning(s), such as approvals that "

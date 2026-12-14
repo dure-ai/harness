@@ -138,6 +138,16 @@ def test_check_manifest_compares_hash_and_count(tmp_path):
         check_manifest(path, manifest.model_copy(update={"approved_count": 3}), approved, set_dir)
 
 
+def test_check_manifest_reports_hash_and_count_together(tmp_path):
+    set_dir = checkout(tmp_path)
+    path = write_manifest(set_dir, set_dir)
+    manifest = read_manifest(path).model_copy(update={"scenario_set_sha256": "0" * 64, "approved_count": 3})
+    with pytest.raises(ManifestError) as raised:
+        check_manifest(path, manifest, load_set([set_dir], False), set_dir)
+    assert "does not match the manifest's scenario_set_sha256" in raised.value.message
+    assert "approved_count is 3" in raised.value.message
+
+
 # ---- CLI --------------------------------------------------------------------------------------
 
 
@@ -176,6 +186,7 @@ def test_deleted_approved_file_exits_2(tmp_path):
     result = selfcheck("--scenarios-dir", str(set_dir))
     assert result.exit_code == 2
     assert "does not match the manifest's scenario_set_sha256" in result.output
+    assert "1 approved scenario(s) but the manifest's approved_count is 2" in result.output
 
 
 def test_parent_manifest_for_another_directory_says_so(tmp_path):
