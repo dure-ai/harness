@@ -49,9 +49,10 @@ build-backend = "hatchling.build"
 packages = ["src/harness"]
 
 # tools/extbench holds LoCoMo code under CC BY-NC 4.0 (see NOTICE), so it stays out of every
-# distribution and the Apache-2.0 license metadata stays accurate.
+# distribution and the Apache-2.0 license metadata stays accurate. Its tests go with it, since
+# they cannot run without it.
 [tool.hatch.build.targets.sdist]
-exclude = ["/tools/extbench"]
+exclude = ["/tools/extbench", "/tests/extbench"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
