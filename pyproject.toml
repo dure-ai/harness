@@ -48,6 +48,11 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/harness"]
 
+# tools/extbench holds LoCoMo code under CC BY-NC 4.0 (see NOTICE), so it stays out of every
+# distribution and the Apache-2.0 license metadata stays accurate.
+[tool.hatch.build.targets.sdist]
+exclude = ["/tools/extbench"]
+
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]

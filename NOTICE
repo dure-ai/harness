@@ -11,8 +11,8 @@ temporal questions are copied from task_eval/gpt_utils.py, and normalize_answer,
 f1_score, f1_multi and score reimplement the scoring in task_eval/evaluation.py. The
 file's docstring pairs each of these names with its upstream name. These portions
 are not covered by the Apache License, Version 2.0, and may not be used for
-commercial purposes. The file is part of the source distribution (sdist) but not of
-the wheel.
+commercial purposes. The file is in the repository only: it is left out of both the
+source distribution (sdist) and the wheel.
 
 The reader and judge prompts in tools/extbench/extbench/longmemeval.py are taken
 verbatim from LongMemEval (https://github.com/xiaowu0162/LongMemEval,
