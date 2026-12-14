@@ -1,5 +1,5 @@
-import subprocess
-import sys
+import re
+import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -330,23 +330,34 @@ def test_provenance_not_in_engine_events(tmp_path):
         assert "acme/shop" not in q and "provenance" not in q
 
 
-def test_core_cli_imports_without_generation_deps():
-    """The generation dependencies left with the generator; the CLI must not need them back."""
-    code = (
-        "import sys\n"
-        "for n in ('anthropic', 'openai', 'pyarrow', 'huggingface_hub'):\n"
-        "    sys.modules[n] = None\n"
-        "import harness.cli\n"
-    )
-    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
-    assert r.returncode == 0, r.stderr
+# The generator's packages left with it; the harness declares none of them, in any group.
+GENERATION_PACKAGES = frozenset({"anthropic", "openai", "pyarrow", "huggingface-hub"})
+
+
+def _requirement_name(requirement: str) -> str:
+    """The normalized project name of a PEP 508 requirement (`huggingface_hub>=1` -> `huggingface-hub`)."""
+    name = re.split(r"[\s<>=!~;\[@]", requirement, maxsplit=1)[0]
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def test_pyproject_declares_no_generation_packages():
+    pyproject = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8"))
+    groups = {
+        "dependencies": pyproject["project"]["dependencies"],
+        **{f"extra {k}": v for k, v in pyproject["project"].get("optional-dependencies", {}).items()},
+        **{f"group {k}": v for k, v in pyproject.get("dependency-groups", {}).items()},
+    }
+    declared = {
+        (where, _requirement_name(req)) for where, reqs in groups.items() for req in reqs if isinstance(req, str)
+    }
+    assert sorted(d for d in declared if d[1] in GENERATION_PACKAGES) == []
 
 
 # ---- approval integrity ---------------------------------------------------------------------------
 
 
 def approved_with_hash(dir: Path, id: str = "a", name: str = "a.yaml") -> Path:
-    """An approved file whose `review.approved_hash` matches its content, as `review set` writes it."""
+    """An approved file whose `review.approved_hash` matches its content, as the scenario repository's approval writes it."""
     from harness.scenario.labels import content_hash
     from harness.yamlio import load_yaml
 

@@ -6,7 +6,7 @@ import pytest
 import yaml
 from typer.testing import CliRunner
 
-from harness.bench.dataset import bench_cache
+from harness.bench.dataset import CACHE_ENV, bench_cache
 from harness.bench.datasets import DATASETS
 from harness.bench.datasets.longmemeval import LongMemEvalS
 from harness.cli import app
@@ -20,7 +20,7 @@ QDATE = "2023/07/01 (Sat) 10:00"
 @pytest.fixture
 def cached(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     """A cache holding a small synthetic file under the dataset's name, whose declared size is adjusted to match."""
-    monkeypatch.setenv("T5_HARNESS_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setenv(CACHE_ENV, str(tmp_path / "cache"))
     path = bench_cache("longmemeval-s") / "longmemeval_s_cleaned.json"
     path.parent.mkdir(parents=True)
     write_lme(
@@ -63,7 +63,7 @@ def test_export_filters_by_type_and_limit(cached: Path, tmp_path: Path) -> None:
 
 
 def test_export_needs_the_dataset_in_the_cache(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setenv("T5_HARNESS_CACHE", str(tmp_path / "empty"))
+    monkeypatch.setenv(CACHE_ENV, str(tmp_path / "empty"))
     r = runner.invoke(app, ["bench", "export", "--dataset", "longmemeval-s", "--out", str(tmp_path / "o")])
     assert r.exit_code == 2 and "bench fetch" in r.output
 

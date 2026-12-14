@@ -9,12 +9,12 @@ import json
 from pathlib import Path
 
 import pytest
-import yaml
 from typer.testing import CliRunner, Result
 
+from harness.bench.convert import scenario_text
 from harness.cli import app
 from harness.scenario.load import load_set
-from harness.scenario.model import Review, Scenario, Variant
+from harness.scenario.model import Knob, Review, Scenario, Variant
 from harness.stress.groups import (
     KNOBS,
     VALUES,
@@ -28,7 +28,7 @@ from harness.stress.groups import (
 )
 
 runner = CliRunner()
-COINCIDENCE = Path("scenarios/dev/coincidence")  # one team per scenario
+COINCIDENCE = Path(__file__).resolve().parents[1] / "scenarios" / "dev" / "coincidence"  # one team per scenario
 
 
 def as_variant(s: Scenario, knob: str, value: str) -> Scenario:
@@ -42,12 +42,12 @@ def as_variant(s: Scenario, knob: str, value: str) -> Scenario:
     )
 
 
-def write_variants(out: Path, knob: str) -> Path:
+def write_variants(out: Path, knob: Knob) -> Path:
     out.mkdir(parents=True)
     for s in load_set([COINCIDENCE], include_drafts=False).scenarios:
-        for value in VALUES[knob] if is_knob(knob) else ():
+        for value in VALUES[knob]:
             v = as_variant(s, knob, value)
-            (out / f"{v.id}.yaml").write_text(yaml.safe_dump(v.file_data(), allow_unicode=True), encoding="utf-8")
+            (out / f"{v.id}.yaml").write_text(scenario_text(v), encoding="utf-8")
     return out
 
 

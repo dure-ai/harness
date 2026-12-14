@@ -48,6 +48,8 @@ if TYPE_CHECKING:
 
 NO_SCENARIOS = "승인된 시나리오가 없습니다. 초안을 포함하려면 --include-drafts"
 SCENARIOS_DIR_ENV = "HARNESS_SCENARIOS_DIR"
+# The scenario repository's command that writes stress variants, as drafts.
+STRESS_BUILD_COMMAND = "scenarios stress build"
 NO_SET_DIR = "error: scenario set directory does not exist: {path}"
 
 app = typer.Typer(help="Memory evaluation harness.", no_args_is_help=True)
@@ -952,7 +954,7 @@ def bench_run(
         typer.Option(
             "--include-drafts",
             help="With --scenarios, also run draft scenarios, such as the files bench export or "
-            + "scenarios stress build writes. The report is marked as not for publication.",
+            + f"{STRESS_BUILD_COMMAND} writes. The report is marked as not for publication.",
         ),
     ] = False,
     gold: Annotated[bool, typer.Option("--gold", help="Also run with only the events of facts a probe asks about.")] = False,
@@ -1057,8 +1059,8 @@ def _bench_source(
     drafts = 0 if include_drafts else len(_load_scenarios(scenarios_path, include_drafts=True)) - len(loaded)
     if not loaded and drafts:
         raise _fail(
-            f"error: the scenarios in {scenarios_path} are drafts (bench export and scenarios stress build "
-            "write drafts); pass --include-drafts to run them",
+            f"error: the scenarios in {scenarios_path} are drafts (bench export and {STRESS_BUILD_COMMAND} "
+            + "write drafts); pass --include-drafts to run them",
             2,
         )
     if drafts:

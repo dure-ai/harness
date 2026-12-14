@@ -274,7 +274,7 @@ uv run harness bench run --scenarios scenarios/dev --yes   # 데이터셋 대신
 - **메모리**: `bench run`과 `bench export`는 데이터셋 JSON(277 MB) 전체를 한 번에 읽습니다. 모든 문항 유형을 돌리면 최대 RSS가 약 2 GB입니다(`bench run --gold` 2.2 GB, `bench export` 1.9 GB에서 측정).
 - `harness run`만 외부 계열을 막습니다. `scenario check`와 `selfcheck --include-drafts`는 `ext_*` 시나리오도 받습니다(형식 검사와 기준선 확인은 외부 계열에도 그대로 맞습니다).
 
-## 스트레스 세트 (`stress`)
+## 스트레스 세트
 
 dev 시나리오는 짧고 잡음이 없어서, 엔진마다 한 계열의 시나리오를 전부 맞히거나 전부 틀립니다. 스트레스 세트는 승인된 시나리오를 라벨이 바뀌지 않게 변형해 계열 안에 난이도 단계를 만들고, 어느 단계에서 어느 엔진이 무너지는지 봅니다. 사전 등록한 측정이 아니며, `harness run`은 변형이 섞여 있으면 종료 코드 2로 멈춥니다.
 

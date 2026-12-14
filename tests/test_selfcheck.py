@@ -171,22 +171,25 @@ def test_discrimination_engine_error(monkeypatch):
     assert all(i.level == "error" and "boom" in i.message for i in issues)
 
 
-def _fake_echo():
+DEV_ECHO = Path(__file__).resolve().parents[1] / "scenarios" / "dev" / "echo" / "echo-operator-cfdc13.yaml"
+
+
+def _dev_echo():
     """An approved echo scenario of the dev set: acting on the false fact writes it back."""
     from harness.scenario.load import load_scenario
 
-    return load_scenario(Path("scenarios/dev/echo/echo-operator-cfdc13.yaml"))
+    return load_scenario(DEV_ECHO)
 
 
 def test_echo_buildup_passes_when_false_records_accumulate():
-    checks, _ = run_selfcheck([_fake_echo()], CFG)
+    checks, _ = run_selfcheck([_dev_echo()], CFG)
     named = by_name(checks)
     assert named["echo_buildup"].ok, named["echo_buildup"].detail
     assert "all_store" in named["echo_buildup"].detail
 
 
 def test_echo_buildup_fails_when_the_echo_does_not_accumulate():
-    s = _fake_echo()
+    s = _dev_echo()
     for p in s.probes:  # acting on the false fact writes nothing back
         if p.feedback is not None:
             del p.feedback.action["f_false"]

@@ -1,7 +1,7 @@
 """Label fingerprint: a hash of the fields of a scenario that a reviewer may not change.
 
-Ground-truth labels decide scores, so `review edit` compares the fingerprint before and after
-an edit and undoes the edit when it moved (generation design 7.2). The order of events and probes
+Ground-truth labels decide scores, so the scenario repository's review tooling compares the
+fingerprint before and after an edit and undoes the edit when it moved (generation design 7.2). The order of events and probes
 in the file counts as a label (events at the same time are replayed in file order), and so does
 `language`. `secret_markers` and `provenance.secret_events` are labels too: they decide what counts
 as a leak, so a body that does not fit its secret string is rejected and generated again, not
@@ -112,7 +112,7 @@ def fingerprint_state(s: Scenario) -> FingerprintState:
 
     Returns:
         "verified" when the recorded fingerprint equals `label_fingerprint(s)`, "changed" when it
-        is a current-version fingerprint that differs (labels edited outside `review edit`), and
+        is a current-version fingerprint that differs (labels edited outside the review tooling), and
         "unverified" when none is recorded or it has no known version prefix (an older file).
     """
     stored = s.provenance.label_fingerprint
@@ -166,7 +166,7 @@ def changed_label_fields(a: Scenario, b: Scenario, allow_unquote: bool = False) 
         a: The scenario before an edit.
         b: The scenario after it.
         allow_unquote: True to leave a quoted-to-written evidence change (`unquoted_evidence`) out
-            of the result, as `review edit` does; the reverse change is still reported.
+            of the result, as the review tooling does; the reverse change is still reported.
 
     Returns:
         Sorted dotted paths such as `facts.f_old.valid_until`, `events.e3.refs` or

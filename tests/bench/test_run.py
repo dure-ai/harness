@@ -10,7 +10,7 @@ from typer.testing import CliRunner
 
 from harness.bench.check import screened
 from harness.bench.config import BenchConfig
-from harness.bench.dataset import Converted, bench_cache
+from harness.bench.dataset import CACHE_ENV, Converted, bench_cache
 from harness.bench.datasets import longmemeval
 from harness.bench.datasets.longmemeval import LongMemEvalS, convert_question
 from harness.bench.run import run_bench
@@ -60,7 +60,7 @@ def fixture_questions() -> list[dict[str, Any]]:
 @pytest.fixture
 def cached(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     """The fixture dataset in the cache, with the declared size adjusted and the labels replaced."""
-    monkeypatch.setenv("T5_HARNESS_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setenv(CACHE_ENV, str(tmp_path / "cache"))
     path = bench_cache("longmemeval-s") / "longmemeval_s_cleaned.json"
     path.parent.mkdir(parents=True)
     write_lme(path, fixture_questions())
@@ -91,7 +91,7 @@ def report_dir(out: Path) -> Path:
 
 
 def test_run_without_the_data_says_how_to_fetch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setenv("T5_HARNESS_CACHE", str(tmp_path / "empty"))
+    monkeypatch.setenv(CACHE_ENV, str(tmp_path / "empty"))
     r, out = bench_run(tmp_path)
     assert r.exit_code == 2
     assert "run 'harness bench fetch --dataset longmemeval-s' first" in r.output
