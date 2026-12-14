@@ -45,7 +45,10 @@ class _Strict(BaseModel):
 
 
 class Fact(_Strict):
-    """A statement about the world and when it holds (see `world.true_at`).
+    """A statement about the world and when it holds.
+
+    It holds from `valid_from` (inclusive) to `valid_until` (exclusive), never when `valid` is
+    false, and only where every `conditions` entry equals the context value.
 
     `markers` are strings that show a result states this fact, used when an engine returns no
     sources.
@@ -83,7 +86,7 @@ class ScenarioEvent(_Strict):
 
 
 class FeedbackTemplate(_Strict):
-    """An event the harness writes back in feedback mode; `fact` is its hidden label."""
+    """An event written back to the engine in feedback mode; `fact` is its hidden label."""
 
     text: str
     fact: str | None = None
@@ -114,7 +117,7 @@ class Probe(_Strict):
     """A question the simulated agent asks at time `t`.
 
     `kind`, `about` (facts that make a result relevant) and `feedback` are hidden labels and
-    never reach the engine; see `Scenario.query_for`.
+    never reach the engine.
     """
 
     id: str
@@ -144,13 +147,14 @@ class Review(_Strict):
         status: Review status.
         reviewer: Who set the status.
         notes: Free text, such as the reason for a rejection.
-        approved_hash: `scenario.labels.content_hash` of the file when `review set` approved it;
-            loading an approved file whose content no longer matches is an error. None for a draft,
-            a rejection, or an approval made before the hash existed (loaded with a warning).
-        check_config_hash: Hash of the generation-check settings (`banned_cue_words`,
-            `min_quote_chars`) the approval was checked with; None for anything but an approval
-            made after the field existed. Not part of the approval content hash (the `review`
-            section is not hashed).
+        approved_hash: Content hash of the file when it was approved, over everything but the
+            `review` section, `provenance.generated_hash` and `provenance.label_fingerprint`;
+            loading an approved file whose content no longer matches is an error. None for a
+            draft, a rejection, or an approval made before the hash existed (loaded with a
+            warning).
+        check_config_hash: Hash of the generation-check settings the approval was checked with;
+            None for anything but an approval made after the field existed. Not part of the
+            approval content hash (the `review` section is not hashed).
     """
 
     status: Literal["draft", "approved", "rejected"] = "draft"
@@ -164,7 +168,7 @@ Knob = Literal["noise", "position", "gap"]  # difficulty knobs of the stress set
 
 
 class Variant(_Strict):
-    """How a stress-set scenario was derived from an approved one (`harness stress build`).
+    """How a stress-set scenario was derived from an approved one.
 
     Hidden: never reaches engines.
 
@@ -197,7 +201,7 @@ class Evidence(_Strict):
     """Where an event's content comes from in a source trace.
 
     `origin` is `quoted` when `quote` is copied from the trace message, and `written` when the
-    generator wrote the event itself.
+    author wrote the event itself.
     """
 
     event_id: str
@@ -223,23 +227,23 @@ class Provenance(_Strict):
         evidence: Per-event links back to the source traces.
         secret_events: Ids of the events that hold the scenario's secrets (leak families),
             written at generation time (an empty list for the other families). None means "not
-            recorded" (an older or hand-written file); it is saved as null, so a harness write
-            does not turn it into a recorded empty list. See `generate.checks.secret_events`.
+            recorded" (an older or hand-written file); it is saved as null, so rewriting the
+            file does not turn it into a recorded empty list.
         reviewer_edited: Whether a human changed the scenario during review.
         generated_at: When the scenario was generated.
-        label_fingerprint: `scenario.labels.label_fingerprint` at generation (`generate`,
-            `scenario new`); `review set approved` refuses a file whose labels no longer match it.
-            None in older files.
-        generated_hash: `scenario.labels.content_hash` of the file as generated; a regeneration
+        label_fingerprint: Fingerprint of the fields a reviewer may not edit, recorded when the
+            scenario was written; an approval is refused when the labels no longer match it. None
+            in older files.
+        generated_hash: Content hash of the file as generated; a regeneration
             does not replace a file whose content moved from it (a hand edit). None in older files.
         too_easy_repairs: How many times the draft's bodies were rewritten with a diagnosis because
             the draft was too easy, before it was saved (0: not repaired). It lets a reviewer split
-            repaired from unrepaired scenarios. When 0 it is left out of the file (`draft_text`) and
+            repaired from unrepaired scenarios. When 0 it is left out of the file and
             of the label fingerprint, so a file written before the field existed keeps its bytes
             and its hashes; any other value is part of the fingerprint and cannot be edited.
         variant: Set on a stress-set variant: the approved scenario it came from and the knob
             that was turned. None for every scenario that is not a variant; when None it is left
-            out of the file (`draft_text`) and of the label fingerprint, like `too_easy_repairs`.
+            out of the file and of the label fingerprint, like `too_easy_repairs`.
     """
 
     author: Literal["human", "llm", "generator"]

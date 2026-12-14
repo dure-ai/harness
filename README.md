@@ -212,9 +212,12 @@ PYTHONPATH=. uv run harness run --scenarios scenarios/examples --include-drafts 
 uv run harness run --scenarios-dir <checkout>/scenarios/dev --out runs
 ```
 
-- 하네스는 그 폴더와 상위 폴더에서 `scenarios-manifest.json`을 찾습니다. 가장 가까운 것을 쓰고, `.git`이 있는 체크아웃 최상위에서 멈춥니다.
+- 하네스는 그 폴더와 상위 폴더에서 `scenarios-manifest.json`을 찾습니다. 가장 가까운 것을 쓰고, `.git`이 있는 체크아웃 최상위에서 멈춥니다. 위에 `.git`이 없으면 그 폴더만 봅니다.
+- 매니페스트는 엄격하게 읽습니다. 스키마가 거부하는 값(문자열이나 `true`로 쓴 개수, 숫자로 쓴 시각, 빈 `set_name`)은 바꿔 읽지 않고 종료 코드 2로 멈춥니다.
 - 매니페스트의 `scenario_set_sha256`은 그 폴더의 승인된 파일만으로 낸 세트 해시(리포트의 `scenario_set_hash`와 같은 계산, 경로는 그 폴더 기준)이고, `approved_count`는 승인된 파일 수입니다. 둘 중 하나라도 다르면 종료 코드 2로 멈춥니다. 초안은 매니페스트 밖이라 `--include-drafts`로 더할 수 있습니다.
-- 매니페스트가 없으면 경고를 내고 그대로 돌립니다.
+- 상위 폴더의 매니페스트는 만들 때 준 폴더 기준 경로로 해시를 냈으므로, 해시가 다르면 그 폴더를 주라고 알려 줍니다.
+- 매니페스트가 없으면 경고를 내고 그대로 돌립니다. `--sealed`에서도 같습니다.
+- 리포트의 `summary.json` `meta`에 검증 여부를 남깁니다. `manifest_verified`가 참이면 매니페스트의 `approved_set_hash`, `approved_count`도 함께 적습니다. `scenario_set_hash`는 실제로 돌린 세트(초안 포함)의 해시입니다. 세트 이름은 적지 않습니다.
 - 매니페스트는 `uv run harness scenario manifest <폴더> --set-name <이름>`이 출력합니다.
 - 공유 형식은 버전이 붙은 JSON Schema로 [`schemas/`](schemas)에 있습니다(`scenario-1.0.schema.json`, `scenarios-manifest-1.0.schema.json`). 모델에서 만든 파일이라 직접 고치지 않고 `uv run python -m harness.scenario.schema schemas`로 다시 만듭니다. 시험이 어긋남을 잡습니다.
 

@@ -2,9 +2,9 @@
 
 A scenario set can live outside this repository (`harness run --scenarios-dir`). The harness
 then has no package dependency on it; the only contract is the scenario YAML format and this
-manifest. A checkout puts `scenarios-manifest.json` in the set's directory or in one of its
-parents, and the harness refuses to evaluate a set whose files do not hash to the manifest's
-`scenario_set_sha256`.
+manifest. A checkout puts `scenarios-manifest.json` in the set's directory or, inside a checkout
+(a directory holding `.git`), in one of its parents up to the checkout root. The harness refuses to
+evaluate a set whose files do not hash to the manifest's `scenario_set_sha256`.
 
 The hash is `ScenarioSet.hash` of the approved files only (`load_set(..., include_drafts=False)`)
 with paths relative to the directory given to `--scenarios-dir`. Drafts may be added to a run,
@@ -16,7 +16,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import ClassVar, Literal, cast
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from harness.scenario.load import ScenarioSet
 
@@ -30,11 +30,13 @@ class Manifest(BaseModel):
     """`scenarios-manifest.json`, schema version 1.0.
 
     Attributes:
-        schema_version: Manifest format version; this harness reads "1.0" only.
-        set_name: Name of the scenario set, for people and reports.
+        schema_version: Manifest format version, "1.0" for this schema.
+        set_name: Name of the scenario set, for people; not blank.
         created_at: When the manifest was written, with a UTC offset.
         approved_count: Number of approved scenario files in the set.
-        scenario_set_sha256: `ScenarioSet.hash` of the approved files.
+        scenario_set_sha256: SHA-256 over (relative path, content hash) of the approved files,
+            with paths relative to the set directory; the scenario set hash a report records
+            for a run of exactly those files.
     """
 
     model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid", frozen=True, title="ScenariosManifest")
@@ -44,6 +46,15 @@ class Manifest(BaseModel):
     created_at: AwareDatetime
     approved_count: int = Field(ge=0)
     scenario_set_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+    # A validator, not a pattern, so the published schema stays as it is; `scenario manifest`
+    # refuses such a name too.
+    @field_validator("set_name")
+    @classmethod
+    def _set_name_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("set_name is blank")
+        return value
 
 
 class ManifestError(Exception):
@@ -60,35 +71,47 @@ class ManifestError(Exception):
         self.message: str = message
 
 
+def _search_dirs(start: Path) -> list[Path]:
+    """`start` and its parents up to the first one holding `.git`; only `start` outside a checkout."""
+    chain = [start, *start.parents]
+    for i, directory in enumerate(chain):
+        if (directory / CHECKOUT_MARKER).exists():
+            return chain[: i + 1]
+    return [start]
+
+
 def find_manifest(scenarios_dir: Path) -> Path | None:
     """The nearest manifest at or above `scenarios_dir`, stopping at the checkout root.
+
+    Outside a checkout (no parent holds `.git`) only the directory itself is searched, so an
+    unrelated manifest higher up is never picked.
 
     Args:
         scenarios_dir: The scenario set directory.
 
     Returns:
-        The manifest path, or None if neither the directory nor any parent up to the first one
-        holding `.git` (or the filesystem root) has one.
+        The manifest path, or None if no searched directory has one.
     """
-    start = scenarios_dir.resolve()
-    for directory in [start, *start.parents]:
+    for directory in _search_dirs(scenarios_dir.resolve()):
         candidate = directory / MANIFEST_NAME
         if candidate.is_file():
             return candidate
-        if (directory / CHECKOUT_MARKER).exists():
-            return None
     return None
 
 
 def read_manifest(path: Path) -> Manifest:
     """Parse and validate a manifest file.
 
+    Validation is strict, as the published schema is: a count written as a string or a boolean,
+    or a time written as a number, is refused rather than converted.
+
     Raises:
         ManifestError: If the file does not read as a JSON object, has another schema_version,
             or does not fit the schema.
     """
     try:
-        raw = cast(object, json.loads(path.read_text(encoding="utf-8")))
+        text = path.read_text(encoding="utf-8")
+        raw = cast(object, json.loads(text))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
         raise ManifestError(path, f"cannot read the manifest: {e}") from e
     if not isinstance(raw, dict):
@@ -99,7 +122,7 @@ def read_manifest(path: Path) -> Manifest:
             path, f"unsupported schema_version {version!r}; this harness reads {MANIFEST_VERSION!r}"
         )
     try:
-        return Manifest.model_validate(raw)
+        return Manifest.model_validate_json(text, strict=True)
     except ValidationError as e:
         fields = sorted({".".join(str(p) for p in err["loc"]) for err in e.errors()})
         raise ManifestError(
@@ -107,22 +130,31 @@ def read_manifest(path: Path) -> Manifest:
         ) from e
 
 
-def check_manifest(path: Path, manifest: Manifest, approved: ScenarioSet) -> None:
+def check_manifest(path: Path, manifest: Manifest, approved: ScenarioSet, scenarios_dir: Path) -> None:
     """Check that `approved` is the set the manifest describes.
 
     Args:
         path: The manifest file, for the error.
         manifest: The parsed manifest.
         approved: The set's approved files, loaded without drafts.
+        scenarios_dir: The directory the set was loaded from; the hash's paths are relative to it.
 
     Raises:
         ManifestError: If the hash or the approved count differs.
     """
     if approved.hash != manifest.scenario_set_sha256:
+        # The manifest does not record the directory it was built for, so a manifest from a
+        # parent directory also mismatches when a different directory was passed.
+        hint = (
+            ""
+            if path.resolve().parent == scenarios_dir.resolve()
+            else "; the manifest is in a parent directory; its hash uses paths relative to the "
+            + "directory it was built for, so pass that directory"
+        )
         raise ManifestError(
             path,
             f"scenario set hash {approved.hash} does not match the manifest's "
-            + f"scenario_set_sha256 {manifest.scenario_set_sha256}",
+            + f"scenario_set_sha256 {manifest.scenario_set_sha256}{hint}",
         )
     if len(approved.scenarios) != manifest.approved_count:
         raise ManifestError(

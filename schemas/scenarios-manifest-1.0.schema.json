@@ -2,7 +2,7 @@
   "$id": "https://raw.githubusercontent.com/dure-ai/harness/main/schemas/scenarios-manifest-1.0.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "`scenarios-manifest.json`, schema version 1.0.\n\nAttributes:\n    schema_version: Manifest format version; this harness reads \"1.0\" only.\n    set_name: Name of the scenario set, for people and reports.\n    created_at: When the manifest was written, with a UTC offset.\n    approved_count: Number of approved scenario files in the set.\n    scenario_set_sha256: `ScenarioSet.hash` of the approved files.",
+  "description": "`scenarios-manifest.json`, schema version 1.0.\n\nAttributes:\n    schema_version: Manifest format version, \"1.0\" for this schema.\n    set_name: Name of the scenario set, for people; not blank.\n    created_at: When the manifest was written, with a UTC offset.\n    approved_count: Number of approved scenario files in the set.\n    scenario_set_sha256: SHA-256 over (relative path, content hash) of the approved files,\n        with paths relative to the set directory; the scenario set hash a report records\n        for a run of exactly those files.",
   "properties": {
     "approved_count": {
       "minimum": 0,

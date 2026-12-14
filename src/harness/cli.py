@@ -7,6 +7,7 @@ import tempfile
 from collections import Counter
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, cast
@@ -30,6 +31,7 @@ from harness.scenario.load import (
 )
 from harness.scenario.manifest import (
     MANIFEST_NAME,
+    Manifest,
     ManifestError,
     build_manifest,
     check_manifest,
@@ -174,6 +176,8 @@ def scenario_manifest(
     if not set_name.strip():
         raise _fail("error: --set-name is empty", 2)
     approved = _load_set([scenarios_dir], False, sealed=False)
+    for line in approved.warnings:  # the manifest vouches for these files, so show what is off
+        typer.echo(line, err=True)
     manifest = build_manifest(set_name, approved, datetime.now(UTC).replace(microsecond=0))
     typer.echo(dump_manifest(manifest), nl=False)
 
@@ -230,11 +234,12 @@ def _load_set(roots: list[Path], include_drafts: bool, sealed: bool) -> Scenario
         raise _fail(f"{e.path}: error {e.code} {e.message}", 1) from e
 
 
-def _load_checked(scenarios_dir: Path, include_drafts: bool, sealed: bool) -> ScenarioSet:
+def _load_checked(scenarios_dir: Path, include_drafts: bool, sealed: bool) -> tuple[ScenarioSet, Manifest | None]:
     """Load a scenario checkout's set after checking its approved files against the manifest.
 
     A manifest that does not read or does not match ends the command with exit code 2. Without a
-    manifest the set loads with a warning, since nothing vouches for it.
+    manifest the set loads with a warning, since nothing vouches for it; the report records that
+    the set was not verified. Returns the set and the manifest it was verified against, if any.
     """
     manifest_path = find_manifest(scenarios_dir)
     if manifest_path is None:
@@ -243,14 +248,31 @@ def _load_checked(scenarios_dir: Path, include_drafts: bool, sealed: bool) -> Sc
             + "the scenario set is not checked against a manifest",
             err=True,
         )
-        return _load_set([scenarios_dir], include_drafts, sealed)
+        return _load_set([scenarios_dir], include_drafts, sealed), None
     try:
         manifest = read_manifest(manifest_path)
         approved = _load_set([scenarios_dir], False, sealed)
-        check_manifest(manifest_path, manifest, approved)
+        check_manifest(manifest_path, manifest, approved, scenarios_dir)
     except ManifestError as e:
         raise _fail(f"error manifest: {e}", 2) from e
-    return _load_set([scenarios_dir], True, sealed) if include_drafts else approved
+    return (_load_set([scenarios_dir], True, sealed) if include_drafts else approved), manifest
+
+
+@dataclass(frozen=True)
+class _Loaded:
+    """What `_load` read: the config, the set, and for the report its roots and manifest.
+
+    Attributes:
+        cfg: The evaluation config.
+        scenarios: The scenario set.
+        roots: The directories or files the set was loaded from.
+        manifest: The manifest the approved files were verified against, or None.
+    """
+
+    cfg: EvalConfig
+    scenarios: ScenarioSet
+    roots: list[Path]
+    manifest: Manifest | None
 
 
 def _load(
@@ -259,14 +281,15 @@ def _load(
     config: Path,
     include_drafts: bool,
     sealed: bool,
-) -> tuple[EvalConfig, ScenarioSet, list[Path]]:
-    """Load the config and the scenario set; also returns the roots, for the report."""
+) -> _Loaded:
+    """Load the config and the scenario set."""
     roots, checkout_dir = _scenario_roots(scenarios, scenarios_dir)
     cfg = _config(config)
+    manifest: Manifest | None = None
     if checkout_dir is None:
         loaded = _load_set(roots, include_drafts, sealed)
     else:
-        loaded = _load_checked(checkout_dir, include_drafts, sealed)
+        loaded, manifest = _load_checked(checkout_dir, include_drafts, sealed)
     if sealed and loaded.warnings:  # the lines name files
         typer.echo(
             f"warning: {len(loaded.warnings)} scenario file warning(s), such as approvals that "
@@ -276,7 +299,7 @@ def _load(
     elif loaded.warnings:
         for line in loaded.warnings:
             typer.echo(line, err=True)
-    return cfg, loaded, roots
+    return _Loaded(cfg, loaded, roots, manifest)
 
 
 def _validate_all(scenarios: list[Scenario], sealed: bool) -> None:
@@ -331,7 +354,8 @@ def selfcheck(
     sealed: SealedOpt = False,
 ) -> None:
     """Check that the four baselines order as designed on these scenarios."""
-    cfg, loaded, _ = _load(scenarios, scenarios_dir, config, include_drafts, sealed)
+    got = _load(scenarios, scenarios_dir, config, include_drafts, sealed)
+    cfg, loaded = got.cfg, got.scenarios
     checks, _ = _selfcheck(loaded, cfg, sealed)
     _echo_checks(checks, sealed)
     if not all(c.ok for c in checks):
@@ -576,7 +600,8 @@ def run(
     """Self-check the baselines, evaluate extra engines, judge, rank and write the report."""
     # First, so a typo does not pay for loading the scenarios and the baseline self-check.
     _check_engine_specs(engine)
-    cfg, loaded, roots = _load(scenarios, scenarios_dir, config, include_drafts, sealed)
+    got = _load(scenarios, scenarios_dir, config, include_drafts, sealed)
+    cfg, loaded = got.cfg, got.scenarios
     scenario_list = loaded.scenarios
     variants = sum(s.provenance.variant is not None for s in scenario_list)
     if variants:  # stress variants are not part of the pre-registered measurement
@@ -643,12 +668,15 @@ def run(
         harness_version=harness_version(),
         config_hash=config_hash(cfg),
         scenario_set_hash=loaded.hash,
+        manifest_verified=got.manifest is not None,
+        approved_set_hash=None if got.manifest is None else got.manifest.scenario_set_sha256,
+        approved_count=None if got.manifest is None else got.manifest.approved_count,
         n_scenarios=len(scenario_list),
         machine=machine_info(),
         engine_infos=infos,
         sealed=sealed,
         include_drafts=include_drafts,
-        scenario_roots=[str(root) for root in roots],
+        scenario_roots=[str(root) for root in got.roots],
         repeats=repeat_counts,
     )
     out_dir = out / run_id
@@ -722,7 +750,8 @@ def seeds(
             _ = _blind_seed(s)  # warns when the seed is guessable
     else:
         seed_list = [secrets.randbits(64) for _ in range(5 if n is None else n)]
-    cfg, loaded, roots = _load(scenarios, scenarios_dir, config, include_drafts, sealed)
+    got = _load(scenarios, scenarios_dir, config, include_drafts, sealed)
+    cfg, loaded = got.cfg, got.scenarios
     scenario_list = loaded.scenarios
     by_id = {s.id: s for s in scenario_list}
     candidates = list(dict.fromkeys(name for name in engine or [] if name not in BASELINES))
@@ -754,12 +783,15 @@ def seeds(
         harness_version=harness_version(),
         config_hash=config_hash(cfg),
         scenario_set_hash=loaded.hash,
+        manifest_verified=got.manifest is not None,
+        approved_set_hash=None if got.manifest is None else got.manifest.scenario_set_sha256,
+        approved_count=None if got.manifest is None else got.manifest.approved_count,
         n_scenarios=len(scenario_list),
         machine=machine_info(),
         engine_infos=infos,
         sealed=sealed,
         include_drafts=include_drafts,
-        scenario_roots=[str(root) for root in roots],
+        scenario_roots=[str(root) for root in got.roots],
         repeats=dict.fromkeys(runs, 1),
     )
     metrics = {name: [compute_metrics(r, by_id) for r in per_seed] for name, per_seed in runs.items()}

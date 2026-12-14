@@ -18,7 +18,7 @@ from typing import Any
 from harness.engines import BASELINES
 from harness.metrics import FamilyRow, Metrics
 from harness.replay import ScenarioRun
-from harness.report import DRAFTS_WARNING, NA, RunMeta, blind_ids, jsonable, scrubbed_infos
+from harness.report import DRAFTS_WARNING, NA, RunMeta, blind_ids, manifest_line, run_meta_json, scrubbed_infos
 from harness.stats import Rate
 
 
@@ -162,6 +162,7 @@ def _markdown(
     lines += [
         f"- 하네스 {meta.harness_version} · 설정 해시 `{meta.config_hash}` · "
         f"시나리오 세트 해시 `{meta.scenario_set_hash}` · 시나리오 {meta.n_scenarios}개",
+        f"- 매니페스트 검증: {manifest_line(meta)}",
         f"- 블라인드 시드 {len(seeds)}개(engine_ids.json), 엔진마다 시드당 한 번 실행",
         "",
         "값은 `평균 [최소, 최대] (k/n)`이고, 모든 시드에서 같으면 `값 (k/n)`만 적는다. "
@@ -238,11 +239,9 @@ def write_seed_report(
     _ = (out_dir / "engine_ids.json").write_text(
         json.dumps({"seeds": list(seeds), "ids": blind}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
-    meta_json = {k: v for k, v in jsonable(meta).items() if k not in ("engine_infos", "repeats")}
+    meta_json = {k: v for k, v in run_meta_json(meta).items() if k not in ("engine_infos", "repeats")}
     meta_json["engine_infos"] = {ids[name]: info for name, info in infos.items()}
     meta_json["n_seeds"] = len(seeds)
-    if meta.sealed:
-        meta_json["n_scenario_roots"] = len(meta_json.pop("scenario_roots"))
     summary = {
         "meta": meta_json,
         "engines": {

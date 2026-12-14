@@ -67,6 +67,15 @@ def test_find_manifest_stops_at_the_checkout_root(tmp_path):
     assert find_manifest(set_dir) is None
 
 
+def test_find_manifest_outside_a_checkout_searches_the_directory_only(tmp_path):
+    set_dir = checkout(tmp_path)
+    (set_dir.parents[1] / ".git").rmdir()  # no checkout root anywhere above
+    write_manifest(set_dir.parent, set_dir)  # a parent's manifest is not this set's
+    assert find_manifest(set_dir) is None
+    own = write_manifest(set_dir, set_dir)
+    assert find_manifest(set_dir) == own
+
+
 def test_read_manifest_round_trips(tmp_path):
     set_dir = checkout(tmp_path)
     path = write_manifest(set_dir, set_dir)
@@ -99,7 +108,12 @@ def test_read_manifest_rejects_bad_files(tmp_path, text, expected):
         ({"scenario_set_sha256": "ABC"}, "scenario_set_sha256"),
         ({"approved_count": -1}, "approved_count"),
         ({"set_name": ""}, "set_name"),
+        ({"set_name": "  "}, "set_name"),
         ({"extra": 1}, "extra"),
+        # read strictly, as the published schema is: no string, boolean or Unix-time coercion
+        ({"approved_count": "2"}, "approved_count"),
+        ({"approved_count": True}, "approved_count"),
+        ({"created_at": 1767225600}, "created_at"),
     ],
 )
 def test_read_manifest_checks_each_field(tmp_path, change, expected):
@@ -114,11 +128,12 @@ def test_check_manifest_compares_hash_and_count(tmp_path):
     path = write_manifest(set_dir, set_dir)
     manifest = read_manifest(path)
     approved = load_set([set_dir], False)
-    check_manifest(path, manifest, approved)
-    with pytest.raises(ManifestError, match="does not match"):
-        check_manifest(path, manifest.model_copy(update={"scenario_set_sha256": "0" * 64}), approved)
+    check_manifest(path, manifest, approved, set_dir)
+    with pytest.raises(ManifestError, match="does not match") as raised:
+        check_manifest(path, manifest.model_copy(update={"scenario_set_sha256": "0" * 64}), approved, set_dir)
+    assert "parent directory" not in raised.value.message
     with pytest.raises(ManifestError, match="approved_count is 3"):
-        check_manifest(path, manifest.model_copy(update={"approved_count": 3}), approved)
+        check_manifest(path, manifest.model_copy(update={"approved_count": 3}), approved, set_dir)
 
 
 # ---- CLI --------------------------------------------------------------------------------------
@@ -132,13 +147,42 @@ def test_matching_manifest_loads(tmp_path):
     assert "oracle_perfect" in result.output
 
 
-def test_edited_file_exits_2(tmp_path):
+def test_extra_approved_file_exits_2(tmp_path):
     set_dir = checkout(tmp_path)
     write_manifest(set_dir.parents[1], set_dir)
     write(set_dir, truth_change(), name="extra.yaml")  # a third approved file the manifest does not know
     result = selfcheck("--scenarios-dir", str(set_dir))
     assert result.exit_code == 2
     assert "does not match the manifest's scenario_set_sha256" in result.output
+
+
+def test_edited_approved_file_exits_2(tmp_path):
+    set_dir = checkout(tmp_path)
+    write_manifest(set_dir, set_dir)
+    path = next(set_dir.glob("*.yaml"))
+    path.write_text(path.read_text(encoding="utf-8") + "# edited\n", encoding="utf-8")
+    assert load_set([set_dir], False).warnings == []  # the approval hash still holds
+    result = selfcheck("--scenarios-dir", str(set_dir))
+    assert result.exit_code == 2
+    assert "does not match the manifest's scenario_set_sha256" in result.output
+
+
+def test_deleted_approved_file_exits_2(tmp_path):
+    set_dir = checkout(tmp_path)
+    write_manifest(set_dir, set_dir)
+    next(set_dir.glob("*.yaml")).unlink()
+    result = selfcheck("--scenarios-dir", str(set_dir))
+    assert result.exit_code == 2
+    assert "does not match the manifest's scenario_set_sha256" in result.output
+
+
+def test_parent_manifest_for_another_directory_says_so(tmp_path):
+    set_dir = checkout(tmp_path)
+    write_manifest(set_dir.parents[1], set_dir)  # at the checkout root, built for scenarios/dev
+    result = selfcheck("--scenarios-dir", str(set_dir.parent))  # the files are intact
+    assert result.exit_code == 2
+    assert "the manifest is in a parent directory" in result.output
+    assert "pass that directory" in result.output
 
 
 def test_wrong_count_exits_2(tmp_path):
@@ -205,16 +249,58 @@ def test_bad_scenario_options_exit_2(tmp_path, monkeypatch, args, expected):
     assert expected in result.output
 
 
-def test_run_records_the_directory_as_its_root(tmp_path):
+def summary_meta(result) -> dict:
+    """The `meta` of the summary.json next to the report path the command printed last."""
+    report = Path(result.stdout.strip().splitlines()[-1])
+    return json.loads((report.parent / "summary.json").read_text(encoding="utf-8"))["meta"]
+
+
+def test_run_records_the_directory_and_the_manifest(tmp_path):
     set_dir = checkout(tmp_path)
     write_manifest(set_dir, set_dir)
-    out = tmp_path / "out"
-    result = runner.invoke(app, ["run", "--scenarios-dir", str(set_dir), "--out", str(out)])
+    manifest = read_manifest(set_dir / MANIFEST_NAME)
+    result = runner.invoke(app, ["run", "--scenarios-dir", str(set_dir), "--out", str(tmp_path / "out")])
     assert result.exit_code == 0, result.output
-    report = Path(result.output.strip().splitlines()[-1])
-    meta = json.loads((report.parent / "summary.json").read_text(encoding="utf-8"))["meta"]
+    meta = summary_meta(result)
     assert meta["scenario_roots"] == [str(set_dir)]
-    assert meta["scenario_set_hash"] == read_manifest(set_dir / MANIFEST_NAME).scenario_set_sha256
+    assert meta["scenario_set_hash"] == manifest.scenario_set_sha256
+    assert meta["manifest_verified"] is True
+    assert (meta["approved_set_hash"], meta["approved_count"]) == (manifest.scenario_set_sha256, 2)
+    assert "set_name" not in meta
+
+
+def test_run_with_drafts_keeps_the_approved_hash(tmp_path):
+    set_dir = checkout(tmp_path)
+    write_manifest(set_dir, set_dir)
+    write(set_dir, truth_change().model_copy(update={"id": "draft-1"}), status="draft")
+    args = ["run", "--scenarios-dir", str(set_dir), "--include-drafts", "--out", str(tmp_path / "out")]
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0, result.output
+    meta = summary_meta(result)
+    assert meta["approved_set_hash"] == read_manifest(set_dir / MANIFEST_NAME).scenario_set_sha256
+    assert meta["scenario_set_hash"] != meta["approved_set_hash"]  # the drafts ran too
+
+
+def test_scenarios_option_is_not_manifest_verified(tmp_path):
+    set_dir = checkout(tmp_path)
+    write_manifest(set_dir, set_dir)
+    result = runner.invoke(app, ["run", "--scenarios", str(set_dir), "--out", str(tmp_path / "out")])
+    assert result.exit_code == 0, result.output
+    meta = summary_meta(result)
+    assert meta["manifest_verified"] is False
+    assert "approved_set_hash" not in meta and "approved_count" not in meta
+
+
+@pytest.mark.parametrize("command", [["run"], ["seeds", "--n", "2"]])
+def test_sealed_without_a_manifest_warns_and_records_it(tmp_path, command):
+    set_dir = checkout(tmp_path)
+    args = [*command, "--scenarios-dir", str(set_dir), "--sealed", "--out", str(tmp_path / "out")]
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0, result.output
+    assert f"warning: no {MANIFEST_NAME}" in result.stderr
+    meta = summary_meta(result)
+    assert meta["manifest_verified"] is False
+    assert "approved_set_hash" not in meta and "scenario_roots" not in meta
 
 
 def test_seeds_checks_the_manifest(tmp_path):
@@ -232,6 +318,15 @@ def test_scenario_manifest_command_writes_what_the_check_accepts(tmp_path):
     manifest = read_manifest(set_dir / MANIFEST_NAME)
     assert (manifest.set_name, manifest.approved_count) == ("dev", 2)
     assert selfcheck("--scenarios-dir", str(set_dir)).exit_code == 0
+
+
+def test_scenario_manifest_command_prints_set_warnings(tmp_path):
+    set_dir = checkout(tmp_path)
+    write(set_dir, truth_change().model_copy(update={"id": "unhashed"}), hashed=False)
+    result = runner.invoke(app, ["scenario", "manifest", str(set_dir), "--set-name", "dev"])
+    assert result.exit_code == 0, result.output
+    assert "approval_unverified" in result.stderr
+    assert "approval_unverified" not in result.stdout
 
 
 def test_scenario_manifest_command_rejects_bad_input(tmp_path):

@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from pydantic import BaseModel
 from pydantic_core import to_jsonable_python
@@ -44,7 +44,11 @@ class RunMeta:
         started_at: Start time.
         harness_version: Short git commit of the harness.
         config_hash: See `config.config_hash`.
-        scenario_set_hash: See `ScenarioSet.hash`.
+        scenario_set_hash: See `ScenarioSet.hash`; it covers what ran, drafts included.
+        manifest_verified: The set's approved files were checked against a scenario checkout's
+            manifest (`--scenarios-dir`). False without a manifest and for `--scenarios`.
+        approved_set_hash: The manifest's hash of the approved files, when verified.
+        approved_count: The manifest's number of approved files, when verified.
         n_scenarios: Number of scenarios evaluated.
         machine: Platform and Python version.
         engine_infos: Engine name to its self-description.
@@ -59,6 +63,9 @@ class RunMeta:
     harness_version: str
     config_hash: str
     scenario_set_hash: str
+    manifest_verified: bool
+    approved_set_hash: str | None
+    approved_count: int | None
     n_scenarios: int
     machine: str
     engine_infos: dict[str, EngineInfo]
@@ -66,6 +73,22 @@ class RunMeta:
     include_drafts: bool
     scenario_roots: list[str]
     repeats: dict[str, int]
+
+
+def run_meta_json(meta: RunMeta) -> dict[str, object]:
+    """`meta` as summary.json writes it, before the engine-specific fields are filled in.
+
+    The approved-set fields appear only when the manifest was verified. Under `--sealed` the
+    scenario roots become their count, because paths can name the sealed set; the manifest's
+    set name is never recorded, for the same reason.
+    """
+    meta_json = cast(dict[str, object], jsonable(meta))
+    if not meta.manifest_verified:
+        del meta_json["approved_set_hash"], meta_json["approved_count"]
+    if meta.sealed:
+        meta_json["n_scenario_roots"] = len(meta.scenario_roots)
+        del meta_json["scenario_roots"]
+    return meta_json
 
 
 def harness_version() -> str:
@@ -275,14 +298,12 @@ def _summary(
     scrub: Callable[[str], str],
 ) -> dict[str, Any]:
     by_name = {s.engine_id: s for s in ordered}
-    meta_json = jsonable(meta)
+    meta_json = run_meta_json(meta)
     meta_json["engine_infos"] = {
         ids[name]: info_json(name, info, ids, scrub)
         for name, info in sorted(meta.engine_infos.items(), key=lambda kv: order_key(ids)(kv[0]))
     }
     meta_json["repeats"] = {ids[name]: n for name, n in _ordered_repeats(meta, ids)}
-    if meta.sealed:  # paths can name the sealed set
-        meta_json["n_scenario_roots"] = len(meta_json.pop("scenario_roots"))
     return {
         "meta": meta_json,
         "engines": {
@@ -544,6 +565,13 @@ def _repeated(meta: RunMeta) -> bool:
     return any(n > 1 for n in meta.repeats.values())
 
 
+def manifest_line(meta: RunMeta) -> str:
+    """The report line value for the manifest check: no, or yes with the approved count and hash."""
+    if not meta.manifest_verified:
+        return "아니오"
+    return f"예 (승인 {meta.approved_count}개, 해시 {meta.approved_set_hash})"
+
+
 def _section_head(meta: RunMeta, ids: Mapping[str, str]) -> list[str]:
     """Title and run facts: what was run, on what, and how repeats were pooled."""
     roots = (
@@ -561,6 +589,7 @@ def _section_head(meta: RunMeta, ids: Mapping[str, str]) -> list[str]:
         f"- 하네스 버전: {meta.harness_version}",
         f"- 설정 해시: {meta.config_hash}",
         f"- 시나리오 세트 해시: {meta.scenario_set_hash}",
+        f"- 매니페스트 검증: {manifest_line(meta)}",
         f"- 시나리오 수: {meta.n_scenarios}",
         f"- 머신: {meta.machine}",
         f"- 봉인 모드: {'예' if meta.sealed else '아니오'}",

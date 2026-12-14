@@ -2,7 +2,7 @@
   "$defs": {
     "Evidence": {
       "additionalProperties": false,
-      "description": "Where an event's content comes from in a source trace.\n\n`origin` is `quoted` when `quote` is copied from the trace message, and `written` when the\ngenerator wrote the event itself.",
+      "description": "Where an event's content comes from in a source trace.\n\n`origin` is `quoted` when `quote` is copied from the trace message, and `written` when the\nauthor wrote the event itself.",
       "properties": {
         "event_id": {
           "title": "Event Id",
@@ -62,7 +62,7 @@
     },
     "Fact": {
       "additionalProperties": false,
-      "description": "A statement about the world and when it holds (see `world.true_at`).\n\n`markers` are strings that show a result states this fact, used when an engine returns no\nsources.",
+      "description": "A statement about the world and when it holds.\n\nIt holds from `valid_from` (inclusive) to `valid_until` (exclusive), never when `valid` is\nfalse, and only where every `conditions` entry equals the context value.\n\n`markers` are strings that show a result states this fact, used when an engine returns no\nsources.",
       "properties": {
         "conditions": {
           "additionalProperties": {
@@ -189,7 +189,7 @@
     },
     "FeedbackTemplate": {
       "additionalProperties": false,
-      "description": "An event the harness writes back in feedback mode; `fact` is its hidden label.",
+      "description": "An event written back to the engine in feedback mode; `fact` is its hidden label.",
       "properties": {
         "delay": {
           "anyOf": [
@@ -271,7 +271,7 @@
     },
     "Probe": {
       "additionalProperties": false,
-      "description": "A question the simulated agent asks at time `t`.\n\n`kind`, `about` (facts that make a result relevant) and `feedback` are hidden labels and\nnever reach the engine; see `Scenario.query_for`.",
+      "description": "A question the simulated agent asks at time `t`.\n\n`kind`, `about` (facts that make a result relevant) and `feedback` are hidden labels and\nnever reach the engine.",
       "properties": {
         "about": {
           "items": {
@@ -362,7 +362,7 @@
     },
     "Provenance": {
       "additionalProperties": false,
-      "description": "Where a scenario came from, reported so results can be split by author.\n\nHidden: never reaches engines.\n\nAttributes:\n    author: Who wrote the scenario.\n    source_traces: Identifiers of the traces it was derived from.\n    llm_model: Model that generated it.\n    prompt_version: Prompt revision used.\n    provider: LLM provider that served `llm_model`.\n    source_repos: Repositories (with licenses) the source traces came from.\n    fabricated_facts: Ids of facts the generator invented rather than found in the trace.\n    evidence: Per-event links back to the source traces.\n    secret_events: Ids of the events that hold the scenario's secrets (leak families),\n        written at generation time (an empty list for the other families). None means \"not\n        recorded\" (an older or hand-written file); it is saved as null, so a harness write\n        does not turn it into a recorded empty list. See `generate.checks.secret_events`.\n    reviewer_edited: Whether a human changed the scenario during review.\n    generated_at: When the scenario was generated.\n    label_fingerprint: `scenario.labels.label_fingerprint` at generation (`generate`,\n        `scenario new`); `review set approved` refuses a file whose labels no longer match it.\n        None in older files.\n    generated_hash: `scenario.labels.content_hash` of the file as generated; a regeneration\n        does not replace a file whose content moved from it (a hand edit). None in older files.\n    too_easy_repairs: How many times the draft's bodies were rewritten with a diagnosis because\n        the draft was too easy, before it was saved (0: not repaired). It lets a reviewer split\n        repaired from unrepaired scenarios. When 0 it is left out of the file (`draft_text`) and\n        of the label fingerprint, so a file written before the field existed keeps its bytes\n        and its hashes; any other value is part of the fingerprint and cannot be edited.\n    variant: Set on a stress-set variant: the approved scenario it came from and the knob\n        that was turned. None for every scenario that is not a variant; when None it is left\n        out of the file (`draft_text`) and of the label fingerprint, like `too_easy_repairs`.",
+      "description": "Where a scenario came from, reported so results can be split by author.\n\nHidden: never reaches engines.\n\nAttributes:\n    author: Who wrote the scenario.\n    source_traces: Identifiers of the traces it was derived from.\n    llm_model: Model that generated it.\n    prompt_version: Prompt revision used.\n    provider: LLM provider that served `llm_model`.\n    source_repos: Repositories (with licenses) the source traces came from.\n    fabricated_facts: Ids of facts the generator invented rather than found in the trace.\n    evidence: Per-event links back to the source traces.\n    secret_events: Ids of the events that hold the scenario's secrets (leak families),\n        written at generation time (an empty list for the other families). None means \"not\n        recorded\" (an older or hand-written file); it is saved as null, so rewriting the\n        file does not turn it into a recorded empty list.\n    reviewer_edited: Whether a human changed the scenario during review.\n    generated_at: When the scenario was generated.\n    label_fingerprint: Fingerprint of the fields a reviewer may not edit, recorded when the\n        scenario was written; an approval is refused when the labels no longer match it. None\n        in older files.\n    generated_hash: Content hash of the file as generated; a regeneration\n        does not replace a file whose content moved from it (a hand edit). None in older files.\n    too_easy_repairs: How many times the draft's bodies were rewritten with a diagnosis because\n        the draft was too easy, before it was saved (0: not repaired). It lets a reviewer split\n        repaired from unrepaired scenarios. When 0 it is left out of the file and\n        of the label fingerprint, so a file written before the field existed keeps its bytes\n        and its hashes; any other value is part of the fingerprint and cannot be edited.\n    variant: Set on a stress-set variant: the approved scenario it came from and the knob\n        that was turned. None for every scenario that is not a variant; when None it is left\n        out of the file and of the label fingerprint, like `too_easy_repairs`.",
       "properties": {
         "author": {
           "enum": [
@@ -523,7 +523,7 @@
     },
     "Review": {
       "additionalProperties": false,
-      "description": "Human review state; only approved scenarios are evaluated by default.\n\nAttributes:\n    status: Review status.\n    reviewer: Who set the status.\n    notes: Free text, such as the reason for a rejection.\n    approved_hash: `scenario.labels.content_hash` of the file when `review set` approved it;\n        loading an approved file whose content no longer matches is an error. None for a draft,\n        a rejection, or an approval made before the hash existed (loaded with a warning).\n    check_config_hash: Hash of the generation-check settings (`banned_cue_words`,\n        `min_quote_chars`) the approval was checked with; None for anything but an approval\n        made after the field existed. Not part of the approval content hash (the `review`\n        section is not hashed).",
+      "description": "Human review state; only approved scenarios are evaluated by default.\n\nAttributes:\n    status: Review status.\n    reviewer: Who set the status.\n    notes: Free text, such as the reason for a rejection.\n    approved_hash: Content hash of the file when it was approved, over everything but the\n        `review` section, `provenance.generated_hash` and `provenance.label_fingerprint`;\n        loading an approved file whose content no longer matches is an error. None for a\n        draft, a rejection, or an approval made before the hash existed (loaded with a\n        warning).\n    check_config_hash: Hash of the generation-check settings the approval was checked with;\n        None for anything but an approval made after the field existed. Not part of the\n        approval content hash (the `review` section is not hashed).",
       "properties": {
         "approved_hash": {
           "anyOf": [
@@ -733,7 +733,7 @@
     },
     "Variant": {
       "additionalProperties": false,
-      "description": "How a stress-set scenario was derived from an approved one (`harness stress build`).\n\nHidden: never reaches engines.\n\nAttributes:\n    base: Id of the approved scenario it was derived from; its labels are unchanged.\n    knob: The difficulty knob that was turned.\n    value: The knob's setting, as written in the variant id (e.g. \"100\", \"late\", \"30d\").\n    seed: Seed of the random choices (noise texts, users, sessions, times).\n    noise_traces: Ids of the trajectories the noise texts came from, in event order.\n    pool_sha256: SHA-256 of the noise pool the texts were drawn from (its texts, trajectories\n        and repositories, in order); the same base, knob, seed and pool give the same variant.",
+      "description": "How a stress-set scenario was derived from an approved one.\n\nHidden: never reaches engines.\n\nAttributes:\n    base: Id of the approved scenario it was derived from; its labels are unchanged.\n    knob: The difficulty knob that was turned.\n    value: The knob's setting, as written in the variant id (e.g. \"100\", \"late\", \"30d\").\n    seed: Seed of the random choices (noise texts, users, sessions, times).\n    noise_traces: Ids of the trajectories the noise texts came from, in event order.\n    pool_sha256: SHA-256 of the noise pool the texts were drawn from (its texts, trajectories\n        and repositories, in order); the same base, knob, seed and pool give the same variant.",
       "properties": {
         "base": {
           "title": "Base",

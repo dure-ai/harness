@@ -52,7 +52,7 @@ scenarios/*.yaml ──load_set──▶ Scenario ──validate_scenario──�
 | | `world.py` | 사실이 그 시각·맥락에서 참인지(`true_at`) |
 | 데이터 | `scenario/model.py` | 시나리오 YAML 모델과 **숨은 라벨** 분리(`labeled_events`, `query_for`) |
 | | `scenario/load.py`, `scenario/validate.py` | 파일 읽기·세트 해시, 구조·라벨 검사 |
-| | `scenario/manifest.py`, `scenario/schema.py` | Scenario set manifest for `--scenarios-dir` (find, read, check against the approved set's hash) and the versioned JSON Schemas under `schemas/` generated from the models |
+| | `scenario/manifest.py`, `scenario/schema.py` | `--scenarios-dir`의 세트 매니페스트(찾기, 엄격하게 읽기, 승인된 파일의 세트 해시와 대조)와, 모델에서 만드는 버전 붙은 JSON Schema(`schemas/`) |
 | | `config.py` | 점수에 영향을 주는 모든 값(`config/eval-v0.1.yaml`)과 그 해시 |
 | 엔진 | `contract.py` | 엔진이 보는 유일한 타입: `Event`, `Query`, `Result`, `EngineInfo`, `BaseEngine`, `can_see` |
 | | `engines.py` | 이름 → 엔진 인스턴스(`make_engine`) |
