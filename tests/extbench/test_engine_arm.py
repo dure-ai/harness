@@ -126,7 +126,7 @@ def test_engine_arm_without_an_embedder_runs_with_no_index(tmp_path: Path) -> No
 
     # Assert
     assert mem.rt.index is None
-    assert mem.recall("pottery class", 3)
+    assert any("pottery class" in text for text in mem.recall("pottery class", 3))
 
 
 def test_engine_arm_fails_once_the_embedder_has_failed(tmp_path: Path, caches: Callable[..., embedding.CachedEmbedder]) -> None:
@@ -277,4 +277,4 @@ def test_an_embedding_failure_fails_only_the_history_it_happened_in(
     second = memory.make(f"engine:{PROMOTE_ALL}", records(), "q2", tmp_path, cached, settings)
 
     # Assert
-    assert second.recall("opening a bakery", 2)
+    assert any("opening a bakery" in text for text in second.recall("opening a bakery", 2))

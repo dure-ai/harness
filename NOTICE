@@ -2,14 +2,17 @@ dure-ai harness
 Copyright 2026 The dure-ai authors
 
 The reader prompts and the answer scoring in tools/extbench/extbench/locomo.py are
-taken from LoCoMo (https://github.com/snap-research/locomo, task_eval/), released
-under the Creative Commons Attribution-NonCommercial 4.0 International License
-(https://creativecommons.org/licenses/by-nc/4.0/). Prompts taken verbatim, scoring
-adapted: QA_PROMPT, CONV_START and the date hint for temporal questions are copied
-from task_eval/gpt_utils.py, and normalize_answer, f1_score and f1_multi reimplement
-the scoring in task_eval/evaluation.py. These portions are not covered by the Apache
-License, Version 2.0, and may not be used for commercial purposes. The file is part
-of the source distribution (sdist) but not of the wheel.
+taken from LoCoMo (https://github.com/snap-research/locomo, task_eval/) by Adyasha
+Maharana, Dong-Ho Lee, Sergey Tulyakov, Mohit Bansal, Francesco Barbieri and Yuwei
+Fang, released under the Creative Commons Attribution-NonCommercial 4.0
+International License (https://creativecommons.org/licenses/by-nc/4.0/). Prompts
+taken verbatim, scoring adapted: QA_PROMPT, CONV_START and the date hint for
+temporal questions are copied from task_eval/gpt_utils.py, and normalize_answer,
+f1_score, f1_multi and score reimplement the scoring in task_eval/evaluation.py. The
+file's docstring pairs each of these names with its upstream name. These portions
+are not covered by the Apache License, Version 2.0, and may not be used for
+commercial purposes. The file is part of the source distribution (sdist) but not of
+the wheel.
 
 The reader and judge prompts in tools/extbench/extbench/longmemeval.py are taken
 verbatim from LongMemEval (https://github.com/xiaowu0162/LongMemEval,
