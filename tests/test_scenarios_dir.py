@@ -2,8 +2,10 @@
 
 import ast
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -18,6 +20,7 @@ from harness.scenario.manifest import (
     find_manifest,
     read_manifest,
 )
+from harness.scenario.model import TIMESTAMP_PATTERN
 from tests.test_cli import runner, write
 from tests.test_selfcheck import poison, truth_change
 
@@ -389,6 +392,96 @@ def test_manifest_schema_shape():
     assert schema["properties"]["schema_version"]["const"] == "1.0"
     # the reader's blank-name rule is in the schema too, so both refuse the same names
     assert schema["properties"]["set_name"]["pattern"] == "\\S"
+
+
+def _schema(name: str) -> dict[str, object]:
+    return json.loads((REPO / "schemas" / name).read_text(encoding="utf-8"))
+
+
+def _date_time_nodes(node: object) -> list[dict[str, object]]:
+    """Every subschema with `format: date-time`, anywhere in `node`."""
+    if isinstance(node, list):
+        return [found for item in node for found in _date_time_nodes(item)]
+    if not isinstance(node, dict):
+        return []
+    own = [node] if node.get("format") == "date-time" else []
+    return own + [found for value in node.values() for found in _date_time_nodes(value)]
+
+
+def _created_at_pattern() -> str:
+    properties = cast(dict[str, dict[str, str]], _schema("scenarios-manifest-1.0.schema.json")["properties"])
+    return properties["created_at"]["pattern"]
+
+
+def _manifest_file(tmp_path: Path) -> Path:
+    set_dir = checkout(tmp_path)
+    return write_manifest(set_dir, set_dir)
+
+
+def _schema_accepts_time(pattern: str, value: str) -> bool:
+    # JSON Schema `pattern` is an unanchored search; the pattern anchors itself.
+    return re.search(pattern, value) is not None
+
+
+def _reader_accepts_time(path: Path, value: str) -> bool:
+    data = {**json.loads(path.read_text(encoding="utf-8")), "created_at": value}
+    path.write_text(json.dumps(data), encoding="utf-8")
+    try:
+        read_manifest(path)
+    except ManifestError:
+        return False
+    return True
+
+
+def test_every_published_time_requires_a_utc_offset():
+    # validators need not check `format: date-time`, so the offset rule is a pattern as well
+    nodes = _date_time_nodes(_schema("scenario-1.0.schema.json"))
+    nodes += _date_time_nodes(_schema("scenarios-manifest-1.0.schema.json"))
+    assert len(nodes) == 6  # Fact.valid_from/valid_until, ScenarioEvent.t, Probe.t, generated_at, created_at
+    assert all(node["pattern"] == TIMESTAMP_PATTERN for node in nodes)
+
+
+@pytest.mark.parametrize("year", [0, 1, 4, 100, 400, 1900, 2000, 2023, 2024, 9999])
+def test_the_schema_accepts_a_date_exactly_when_the_reader_does(tmp_path, year):
+    pattern = _created_at_pattern()
+    path = _manifest_file(tmp_path)
+    mismatches = [
+        value
+        for month in range(1, 13)
+        for day in range(1, 32)
+        if _schema_accepts_time(pattern, value := f"{year:04d}-{month:02d}-{day:02d}T00:00:00Z")
+        != _reader_accepts_time(path, value)
+    ]
+    assert mismatches == []
+
+
+def test_a_time_the_schema_accepts_is_one_the_reader_accepts(tmp_path):
+    pattern = _created_at_pattern()
+    path = _manifest_file(tmp_path)
+    clocks = [
+        f"{h:02d}:{m:02d}:{s:02d}{fraction}"
+        for h in (0, 23, 24)
+        for m in (0, 59, 60)
+        for s in (0, 59, 60)
+        for fraction in ("", ".1", ".123456789", ".")
+    ]
+    offsets = ["Z", "+00:00", "-00:00", "+23:59", "-23:59", "+24:00", "+00:60", "+0000", "+00", "z"]
+    accepted = [
+        value
+        for clock in clocks
+        for offset in offsets
+        if _schema_accepts_time(pattern, value := f"2026-01-01T{clock}{offset}")
+    ]
+    assert accepted  # the grid holds valid times
+    assert [value for value in accepted if not _reader_accepts_time(path, value)] == []
+
+
+@pytest.mark.parametrize("value", ["2026-01-01T00:00:00", "2026-01-01T00:00:00.5", "2026-01-01"])
+def test_a_time_without_an_offset_fails_the_schema_and_the_reader(tmp_path, value):
+    pattern = _created_at_pattern()
+    path = _manifest_file(tmp_path)
+    assert not _schema_accepts_time(pattern, value)
+    assert not _reader_accepts_time(path, value)
 
 
 def _imported_modules(path: Path) -> set[str]:

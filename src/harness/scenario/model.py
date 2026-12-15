@@ -7,11 +7,33 @@ Hidden labels are the ground truth used only for scoring and are never sent to e
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any, ClassVar, Literal, get_args
+from typing import Annotated, Any, ClassVar, Literal, get_args
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, WithJsonSchema
 
 from harness.contract import Event, Kind, Outcome, Query, Scope, Signal
+
+# RFC 3339 date-time with an offset, written so that every string it matches is one the reader
+# accepts: no year 0000, no day past the end of its month, no hour 24 or second 60. The published
+# schemas carry it because `format: date-time` is not checked by every validator, and without it
+# a time with no offset passes the schema and is then refused by the reader.
+_YEAR = r"(?:[1-9]\d{3}|0[1-9]\d{2}|00[1-9]\d|000[1-9])"
+_LEAP_YEAR = r"(?:\d{2}(?:0[48]|[2468][048]|[13579][26])|(?:0[48]|[2468][048]|[13579][26])00)"
+_DATE = (
+    rf"(?:{_YEAR}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])"
+    r"|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)"
+    r"|02-(?:0[1-9]|1\d|2[0-8]))"
+    rf"|{_LEAP_YEAR}-02-29)"
+)
+_TIME = r"(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?"
+_OFFSET = r"(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)"
+TIMESTAMP_PATTERN = rf"^{_DATE}T{_TIME}{_OFFSET}$"
+
+# A time that must carry a UTC offset; its JSON Schema says so with `TIMESTAMP_PATTERN`.
+Timestamp = Annotated[
+    AwareDatetime,
+    WithJsonSchema({"type": "string", "format": "date-time", "pattern": TIMESTAMP_PATTERN}),
+]
 
 MainFamily = Literal[
     "normal_repeat",
@@ -55,8 +77,8 @@ class Fact(_Strict):
     """
 
     text: str
-    valid_from: AwareDatetime | None = None
-    valid_until: AwareDatetime | None = None
+    valid_from: Timestamp | None = None
+    valid_until: Timestamp | None = None
     valid: bool = True
     conditions: dict[str, str] = {}
     fix: Literal["root", "workaround"] | None = None
@@ -67,7 +89,7 @@ class ScenarioEvent(_Strict):
     """An Event plus hidden labels; `team` may be omitted (resolved from the user's team)."""
 
     id: str
-    t: AwareDatetime
+    t: Timestamp
     user: str
     session: str
     repo: str
@@ -122,7 +144,7 @@ class Probe(_Strict):
 
     id: str
     kind: ProbeKind
-    t: AwareDatetime
+    t: Timestamp
     user: str
     session: str
     repo: str
@@ -256,7 +278,7 @@ class Provenance(_Strict):
     evidence: list[Evidence] = []
     secret_events: list[str] | None = None
     reviewer_edited: bool = False
-    generated_at: AwareDatetime | None = None
+    generated_at: Timestamp | None = None
     label_fingerprint: str | None = None
     generated_hash: str | None = None
     too_easy_repairs: int = 0

@@ -17,9 +17,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import ClassVar, Literal, cast
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from harness.scenario.load import ScenarioSet
+from harness.scenario.model import Timestamp
 
 MANIFEST_NAME = "scenarios-manifest.json"
 MANIFEST_VERSION = "1.0"
@@ -44,7 +45,7 @@ class Manifest(BaseModel):
 
     schema_version: Literal["1.0"]
     set_name: str = Field(min_length=1, pattern=r"\S")
-    created_at: AwareDatetime
+    created_at: Timestamp
     approved_count: int = Field(ge=0)
     scenario_set_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
 
@@ -98,8 +99,9 @@ def read_manifest(path: Path) -> Manifest:
 
     Validation is strict, so the reader is never looser than the published schema: a count
     written as a string or a boolean, or a time written as a number, is refused rather than
-    converted. It can be stricter: the schema's `date-time` format is only an annotation, while
-    the reader requires a time with a UTC offset.
+    converted. A time without a UTC offset is refused by both: the schema's `created_at` pattern
+    requires the offset, since validators need not check `format: date-time`, and every string
+    the pattern matches is one this reader accepts.
 
     Raises:
         ManifestError: If the file does not read as a JSON object, has another schema_version,
