@@ -1,0 +1,32 @@
+dure-ai harness
+Copyright 2026 The dure-ai authors
+
+The reader prompts and the answer scoring in tools/extbench/extbench/locomo.py are
+taken from LoCoMo (https://github.com/snap-research/locomo, task_eval/) by Adyasha
+Maharana, Dong-Ho Lee, Sergey Tulyakov, Mohit Bansal, Francesco Barbieri and Yuwei
+Fang, released under the Creative Commons Attribution-NonCommercial 4.0
+International License (https://creativecommons.org/licenses/by-nc/4.0/). Prompts
+taken verbatim, scoring adapted: QA_PROMPT, CONV_START and the date hint for
+temporal questions are copied from task_eval/gpt_utils.py, and normalize_answer,
+f1_score, f1_multi and score reimplement the scoring in task_eval/evaluation.py. The
+file's docstring pairs each of these names with its upstream name. These portions
+are not covered by the Apache License, Version 2.0, and may not be used for
+commercial purposes. The file is in the repository only: it is left out of both the
+source distribution (sdist) and the wheel.
+
+The reader and judge prompts in tools/extbench/extbench/longmemeval.py are taken
+verbatim from LongMemEval (https://github.com/xiaowu0162/LongMemEval,
+src/generation/run_generation.py and src/evaluation/evaluate_qa.py), Copyright (c)
+2024 Di Wu, released under the MIT License. The full license text is in
+LICENSES/LongMemEval.txt.
+
+The scenario sets under scenarios/dev/, the generation logs under
+docs/generation/ and the experiment inputs under experiments/llm_consumer/ contain
+text derived from Open-SWE-Traces
+(https://huggingface.co/datasets/nvidia/Open-SWE-Traces) by NVIDIA, released under
+the Creative Commons Attribution 4.0 International License
+(https://creativecommons.org/licenses/by/4.0/). Each scenario lists the software
+repositories its text comes from, with their licenses, under
+provenance.source_repos. Through the traces, some scenarios quote short passages
+from those repositories; their copyright notices are in each repository's own
+license file.

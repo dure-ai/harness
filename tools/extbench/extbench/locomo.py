@@ -1,10 +1,21 @@
 """LoCoMo question answering (Maharana et al., ACL 2024) with a memory arm in front of the reader.
 
+License: the reader prompts and the scoring functions listed below are taken from LoCoMo and
+are under CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/), not Apache-2.0, and
+may not be used for commercial purposes. The rest of the file is Apache-2.0. See NOTICE.
+
 The official runner has no slot for a memory system, so the loop is ours. Kept from the
-official code (snap-research/locomo, task_eval/): the reader prompts (QA_PROMPT,
-CONV_START_PROMPT, the date hint for category 2) and the scoring (`f1_score`, `f1`,
-`eval_question_answering`: stemmed token F1, partial F1 over comma-separated parts for
-category 1, the part before ';' for category 3). Scoring needs no model.
+official code (snap-research/locomo, task_eval/), as name here (upstream name):
+
+- Prompts, verbatim from gpt_utils.py: `QA_PROMPT` (QA_PROMPT), `CONV_START`
+  (CONV_START_PROMPT), and the date hint added to category 2 questions in `main` (inline
+  upstream too).
+- Scoring, adapted from evaluation.py: `normalize_answer` (normalize_answer), `f1_score`
+  (f1_score: stemmed token F1), `f1_multi` (f1: partial F1 over comma-separated parts), and
+  `score` (the category 1 and 3 rules of eval_question_answering: partial F1 for category 1,
+  the part before ';' for category 3).
+
+Scoring needs no model.
 
 Category 5 (adversarial) is left out by default: the released file has no `answer` for
 it, the official code path reads one, and published comparisons exclude it.

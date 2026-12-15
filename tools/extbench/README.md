@@ -26,7 +26,7 @@ the gold answer, without seeing which arm wrote it.
 
 - One record per turn (`--unit turn`, the default) or per session (`--unit session`).
 - A record's text is `<session date> | <speaker>: <text>`, for example
-  `1:56 pm on 8 May, 2023 | Caroline: I went to a LGBTQ support group yesterday`. An image turn
+  `9:15 am on 3 March, 2024 | Dana: I went to a pottery class yesterday`. An image turn
   gets ` [shares <caption>]` appended. So every text an arm hands over carries its session date.
 - A record's time is the session's date plus one second per turn (`--times session`, the default).
   `--times order` uses a made-up clock that only keeps the order; the first full run used it,
