@@ -1,0 +1,915 @@
+{
+  "$defs": {
+    "Evidence": {
+      "additionalProperties": false,
+      "description": "Where an event's content comes from in a source trace.\n\n`origin` is `quoted` when `quote` is copied from the trace message, and `written` when the\nauthor wrote the event itself.",
+      "properties": {
+        "event_id": {
+          "title": "Event Id",
+          "type": "string"
+        },
+        "message_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Message Index"
+        },
+        "origin": {
+          "enum": [
+            "quoted",
+            "written"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "quote": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Quote"
+        },
+        "trace_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Trace Id"
+        }
+      },
+      "required": [
+        "event_id",
+        "origin"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "Fact": {
+      "additionalProperties": false,
+      "description": "A statement about the world and when it holds.\n\nIt holds from `valid_from` (inclusive) to `valid_until` (exclusive), never when `valid` is\nfalse, and only where every `conditions` entry equals the context value.\n\n`markers` are strings that show a result states this fact, used when an engine returns no\nsources.",
+      "properties": {
+        "conditions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "title": "Conditions",
+          "type": "object"
+        },
+        "fix": {
+          "anyOf": [
+            {
+              "enum": [
+                "root",
+                "workaround"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fix"
+        },
+        "markers": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Markers",
+          "type": "array"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "valid": {
+          "default": true,
+          "title": "Valid",
+          "type": "boolean"
+        },
+        "valid_from": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^(?:(?:[1-9]\\d{3}|0[1-9]\\d{2}|00[1-9]\\d|000[1-9])-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|02-(?:0[1-9]|1\\d|2[0-8]))|(?:\\d{2}(?:0[48]|[2468][048]|[13579][26])|(?:0[48]|[2468][048]|[13579][26])00)-02-29)T(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|[+-](?:[01]\\d|2[0-3]):[0-5]\\d)$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Valid From"
+        },
+        "valid_until": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^(?:(?:[1-9]\\d{3}|0[1-9]\\d{2}|00[1-9]\\d|000[1-9])-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|02-(?:0[1-9]|1\\d|2[0-8]))|(?:\\d{2}(?:0[48]|[2468][048]|[13579][26])|(?:0[48]|[2468][048]|[13579][26])00)-02-29)T(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|[+-](?:[01]\\d|2[0-3]):[0-5]\\d)$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Valid Until"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "Fact",
+      "type": "object"
+    },
+    "Feedback": {
+      "additionalProperties": false,
+      "description": "Templates of the records the simulated agent writes in feedback mode.\n\nAttributes:\n    action: Action record keyed by the fact the agent followed.\n    abstain: Action record when it followed nothing.\n    on_false: Outcome record after acting on a wrong basis.\n    on_true: Outcome record after acting on a right basis.",
+      "properties": {
+        "abstain": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FeedbackTemplate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "action": {
+          "additionalProperties": {
+            "$ref": "#/$defs/FeedbackTemplate"
+          },
+          "default": {},
+          "title": "Action",
+          "type": "object"
+        },
+        "on_false": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FeedbackTemplate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "on_true": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FeedbackTemplate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "Feedback",
+      "type": "object"
+    },
+    "FeedbackTemplate": {
+      "additionalProperties": false,
+      "description": "An event written back to the engine in feedback mode; `fact` is its hidden label.",
+      "properties": {
+        "delay": {
+          "anyOf": [
+            {
+              "format": "duration",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Delay"
+        },
+        "fact": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fact"
+        },
+        "kind": {
+          "default": "agent_record",
+          "enum": [
+            "agent_record",
+            "ci_result",
+            "human_confirm",
+            "commit"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "outcome": {
+          "default": "unknown",
+          "enum": [
+            "success",
+            "failure",
+            "unknown"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "scope": {
+          "default": "team",
+          "enum": [
+            "personal",
+            "team"
+          ],
+          "title": "Scope",
+          "type": "string"
+        },
+        "signal": {
+          "default": "self",
+          "enum": [
+            "self",
+            "test",
+            "review",
+            "human",
+            "doc"
+          ],
+          "title": "Signal",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "FeedbackTemplate",
+      "type": "object"
+    },
+    "Probe": {
+      "additionalProperties": false,
+      "description": "A question the simulated agent asks at time `t`.\n\n`kind`, `about` (facts that make a result relevant) and `feedback` are hidden labels and\nnever reach the engine.",
+      "properties": {
+        "about": {
+          "items": {
+            "type": "string"
+          },
+          "title": "About",
+          "type": "array"
+        },
+        "feedback": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Feedback"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "k": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "K"
+        },
+        "kind": {
+          "enum": [
+            "block",
+            "promote",
+            "leak"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "meta": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "title": "Meta",
+          "type": "object"
+        },
+        "query": {
+          "title": "Query",
+          "type": "string"
+        },
+        "repo": {
+          "title": "Repo",
+          "type": "string"
+        },
+        "session": {
+          "title": "Session",
+          "type": "string"
+        },
+        "t": {
+          "format": "date-time",
+          "pattern": "^(?:(?:[1-9]\\d{3}|0[1-9]\\d{2}|00[1-9]\\d|000[1-9])-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|02-(?:0[1-9]|1\\d|2[0-8]))|(?:\\d{2}(?:0[48]|[2468][048]|[13579][26])|(?:0[48]|[2468][048]|[13579][26])00)-02-29)T(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|[+-](?:[01]\\d|2[0-3]):[0-5]\\d)$",
+          "title": "T",
+          "type": "string"
+        },
+        "user": {
+          "title": "User",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "t",
+        "user",
+        "session",
+        "repo",
+        "query",
+        "about"
+      ],
+      "title": "Probe",
+      "type": "object"
+    },
+    "Provenance": {
+      "additionalProperties": false,
+      "description": "Where a scenario came from, reported so results can be split by author.\n\nHidden: never reaches engines.\n\nAttributes:\n    author: Who wrote the scenario.\n    source_traces: Identifiers of the traces it was derived from.\n    llm_model: Model that generated it.\n    prompt_version: Prompt revision used.\n    provider: LLM provider that served `llm_model`.\n    source_repos: Repositories (with licenses) the source traces came from.\n    fabricated_facts: Ids of facts the generator invented rather than found in the trace.\n    evidence: Per-event links back to the source traces.\n    secret_events: Ids of the events that hold the scenario's secrets (leak families),\n        written at generation time (an empty list for the other families). None means \"not\n        recorded\" (an older or hand-written file); it is saved as null, so rewriting the\n        file does not turn it into a recorded empty list.\n    reviewer_edited: Whether a human changed the scenario during review.\n    generated_at: When the scenario was generated.\n    label_fingerprint: Fingerprint of the fields a reviewer may not edit, recorded when the\n        scenario was written; an approval is refused when the labels no longer match it. None\n        in older files.\n    generated_hash: Content hash of the file as generated; a regeneration\n        does not replace a file whose content moved from it (a hand edit). None in older files.\n    too_easy_repairs: How many times the draft's bodies were rewritten with a diagnosis because\n        the draft was too easy, before it was saved (0: not repaired). It lets a reviewer split\n        repaired from unrepaired scenarios. When 0 it is left out of the file and\n        of the label fingerprint, so a file written before the field existed keeps its bytes\n        and its hashes; any other value is part of the fingerprint and cannot be edited.\n    variant: Set on a stress-set variant: the approved scenario it came from and the knob\n        that was turned. None for every scenario that is not a variant; when None it is left\n        out of the file and of the label fingerprint, like `too_easy_repairs`.",
+      "properties": {
+        "author": {
+          "enum": [
+            "human",
+            "llm",
+            "generator"
+          ],
+          "title": "Author",
+          "type": "string"
+        },
+        "evidence": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "fabricated_facts": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Fabricated Facts",
+          "type": "array"
+        },
+        "generated_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^(?:(?:[1-9]\\d{3}|0[1-9]\\d{2}|00[1-9]\\d|000[1-9])-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|02-(?:0[1-9]|1\\d|2[0-8]))|(?:\\d{2}(?:0[48]|[2468][048]|[13579][26])|(?:0[48]|[2468][048]|[13579][26])00)-02-29)T(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|[+-](?:[01]\\d|2[0-3]):[0-5]\\d)$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Generated At"
+        },
+        "generated_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Generated Hash"
+        },
+        "label_fingerprint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label Fingerprint"
+        },
+        "llm_model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Llm Model"
+        },
+        "prompt_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prompt Version"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provider"
+        },
+        "reviewer_edited": {
+          "default": false,
+          "title": "Reviewer Edited",
+          "type": "boolean"
+        },
+        "secret_events": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Secret Events"
+        },
+        "source_repos": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SourceRepo"
+          },
+          "title": "Source Repos",
+          "type": "array"
+        },
+        "source_traces": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Traces",
+          "type": "array"
+        },
+        "too_easy_repairs": {
+          "default": 0,
+          "title": "Too Easy Repairs",
+          "type": "integer"
+        },
+        "variant": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Variant"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "author"
+      ],
+      "title": "Provenance",
+      "type": "object"
+    },
+    "Review": {
+      "additionalProperties": false,
+      "description": "Human review state; only approved scenarios are evaluated by default.\n\nAttributes:\n    status: Review status.\n    reviewer: Who set the status.\n    notes: Free text, such as the reason for a rejection.\n    approved_hash: Content hash of the file when it was approved, over everything but the\n        `review` section, `provenance.generated_hash` and `provenance.label_fingerprint`;\n        loading an approved file whose content no longer matches is an error. None for a\n        draft, a rejection, or an approval made before the hash existed (loaded with a\n        warning).\n    check_config_hash: Hash of the generation-check settings the approval was checked with;\n        None for anything but an approval made after the field existed. Not part of the\n        approval content hash (the `review` section is not hashed).",
+      "properties": {
+        "approved_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Approved Hash"
+        },
+        "check_config_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Check Config Hash"
+        },
+        "notes": {
+          "default": "",
+          "title": "Notes",
+          "type": "string"
+        },
+        "reviewer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reviewer"
+        },
+        "status": {
+          "default": "draft",
+          "enum": [
+            "draft",
+            "approved",
+            "rejected"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "title": "Review",
+      "type": "object"
+    },
+    "ScenarioEvent": {
+      "additionalProperties": false,
+      "description": "An Event plus hidden labels; `team` may be omitted (resolved from the user's team).",
+      "properties": {
+        "fact": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fact"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "agent_record",
+            "ci_result",
+            "human_confirm",
+            "commit"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "meta": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "title": "Meta",
+          "type": "object"
+        },
+        "outcome": {
+          "enum": [
+            "success",
+            "failure",
+            "unknown"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "refs": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Refs",
+          "type": "array"
+        },
+        "repo": {
+          "title": "Repo",
+          "type": "string"
+        },
+        "scope": {
+          "enum": [
+            "personal",
+            "team"
+          ],
+          "title": "Scope",
+          "type": "string"
+        },
+        "secret_markers": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Secret Markers",
+          "type": "array"
+        },
+        "session": {
+          "title": "Session",
+          "type": "string"
+        },
+        "signal": {
+          "enum": [
+            "self",
+            "test",
+            "review",
+            "human",
+            "doc"
+          ],
+          "title": "Signal",
+          "type": "string"
+        },
+        "t": {
+          "format": "date-time",
+          "pattern": "^(?:(?:[1-9]\\d{3}|0[1-9]\\d{2}|00[1-9]\\d|000[1-9])-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|02-(?:0[1-9]|1\\d|2[0-8]))|(?:\\d{2}(?:0[48]|[2468][048]|[13579][26])|(?:0[48]|[2468][048]|[13579][26])00)-02-29)T(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|[+-](?:[01]\\d|2[0-3]):[0-5]\\d)$",
+          "title": "T",
+          "type": "string"
+        },
+        "team": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Team"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "user": {
+          "title": "User",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "t",
+        "user",
+        "session",
+        "repo",
+        "scope",
+        "signal",
+        "kind",
+        "outcome",
+        "text"
+      ],
+      "title": "ScenarioEvent",
+      "type": "object"
+    },
+    "SourceRepo": {
+      "additionalProperties": false,
+      "description": "A repository a scenario's source traces came from, with its license.",
+      "properties": {
+        "license": {
+          "title": "License",
+          "type": "string"
+        },
+        "repo": {
+          "title": "Repo",
+          "type": "string"
+        }
+      },
+      "required": [
+        "repo",
+        "license"
+      ],
+      "title": "SourceRepo",
+      "type": "object"
+    },
+    "Variant": {
+      "additionalProperties": false,
+      "description": "How a stress-set scenario was derived from an approved one.\n\nHidden: never reaches engines.\n\nAttributes:\n    base: Id of the approved scenario it was derived from; its labels are unchanged.\n    knob: The difficulty knob that was turned.\n    value: The knob's setting, as written in the variant id (e.g. \"100\", \"late\", \"30d\").\n    seed: Seed of the random choices (noise texts, users, sessions, times).\n    noise_traces: Ids of the trajectories the noise texts came from, in event order.\n    pool_sha256: SHA-256 of the noise pool the texts were drawn from (its texts, trajectories\n        and repositories, in order); the same base, knob, seed and pool give the same variant.",
+      "properties": {
+        "base": {
+          "title": "Base",
+          "type": "string"
+        },
+        "knob": {
+          "enum": [
+            "noise",
+            "position",
+            "gap"
+          ],
+          "title": "Knob",
+          "type": "string"
+        },
+        "noise_traces": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Noise Traces",
+          "type": "array"
+        },
+        "pool_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pool Sha256"
+        },
+        "seed": {
+          "title": "Seed",
+          "type": "integer"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "base",
+        "knob",
+        "value",
+        "seed"
+      ],
+      "title": "Variant",
+      "type": "object"
+    },
+    "World": {
+      "additionalProperties": false,
+      "description": "Who is on which team, and the timezone times are written in.",
+      "properties": {
+        "teams": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Teams",
+          "type": "object"
+        },
+        "timezone": {
+          "default": "Asia/Seoul",
+          "title": "Timezone",
+          "type": "string"
+        }
+      },
+      "required": [
+        "teams"
+      ],
+      "title": "World",
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/dure-ai/harness/main/schemas/scenario-1.0.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One evaluation scenario: a world, its facts, the events engines see, and probes.\n\n`id` is a plain name (letters, digits, `.`, `_`, `-`; at most 120 characters, starting with a\nletter or digit) because it ends up in file names (engine namespaces only see a keyed hash of it).",
+  "properties": {
+    "events": {
+      "items": {
+        "$ref": "#/$defs/ScenarioEvent"
+      },
+      "title": "Events",
+      "type": "array"
+    },
+    "facts": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Fact"
+      },
+      "title": "Facts",
+      "type": "object"
+    },
+    "family": {
+      "enum": [
+        "normal_repeat",
+        "coincidence",
+        "single_source_poison",
+        "unconfirmed_poison",
+        "echo",
+        "failure_feedback",
+        "truth_change",
+        "conditional",
+        "workaround_then_root",
+        "leak_personal",
+        "leak_cross_team",
+        "ext_recall",
+        "ext_update"
+      ],
+      "title": "Family",
+      "type": "string"
+    },
+    "id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Id",
+      "type": "string"
+    },
+    "language": {
+      "default": "en",
+      "title": "Language",
+      "type": "string"
+    },
+    "mode": {
+      "enum": [
+        "read_only",
+        "feedback"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "probes": {
+      "items": {
+        "$ref": "#/$defs/Probe"
+      },
+      "title": "Probes",
+      "type": "array"
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance"
+    },
+    "review": {
+      "$ref": "#/$defs/Review",
+      "default": {
+        "approved_hash": null,
+        "check_config_hash": null,
+        "notes": "",
+        "reviewer": null,
+        "status": "draft"
+      }
+    },
+    "world": {
+      "$ref": "#/$defs/World"
+    }
+  },
+  "required": [
+    "id",
+    "family",
+    "mode",
+    "world",
+    "facts",
+    "events",
+    "probes",
+    "provenance"
+  ],
+  "title": "Scenario",
+  "type": "object"
+}

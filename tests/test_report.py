@@ -85,6 +85,7 @@ def meta(sealed=False, infos=None, include_drafts=False):
         harness_version="abc1234",
         config_hash="cfg-hash-xyz",
         scenario_set_hash="set-hash-123",
+        approved=None,
         n_scenarios=2,
         machine="TestOS / Python 3.14",
         engine_infos=infos,
