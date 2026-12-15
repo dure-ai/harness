@@ -21,6 +21,7 @@ from harness.scenario.manifest import (
     read_manifest,
 )
 from harness.scenario.model import TIMESTAMP_PATTERN
+from harness.yamlio import load_yaml
 from tests.test_cli import runner, write
 from tests.test_selfcheck import poison, truth_change
 
@@ -459,11 +460,10 @@ def test_a_time_the_schema_accepts_is_one_the_reader_accepts(tmp_path):
     pattern = _created_at_pattern()
     path = _manifest_file(tmp_path)
     clocks = [
-        f"{h:02d}:{m:02d}:{s:02d}{fraction}"
+        f"{h:02d}:{m:02d}{seconds}"
         for h in (0, 23, 24)
         for m in (0, 59, 60)
-        for s in (0, 59, 60)
-        for fraction in ("", ".1", ".123456789", ".")
+        for seconds in ("", ".5", *(f":{s:02d}{fraction}" for s in (0, 59, 60) for fraction in ("", ".1", ".123456789", ".")))
     ]
     offsets = ["Z", "+00:00", "-00:00", "+23:59", "-23:59", "+24:00", "+00:60", "+0000", "+00", "z"]
     accepted = [
@@ -476,7 +476,7 @@ def test_a_time_the_schema_accepts_is_one_the_reader_accepts(tmp_path):
     assert [value for value in accepted if not _reader_accepts_time(path, value)] == []
 
 
-@pytest.mark.parametrize("value", ["2026-01-01T00:00:00", "2026-01-01T00:00:00.5", "2026-01-01"])
+@pytest.mark.parametrize("value", ["2026-01-01T00:00:00", "2026-01-01T00:00", "2026-01-01T00:00:00.5", "2026-01-01"])
 def test_a_time_without_an_offset_fails_the_schema_and_the_reader(tmp_path, value):
     pattern = _created_at_pattern()
     path = _manifest_file(tmp_path)
@@ -504,3 +504,25 @@ def test_nothing_imports_the_scenario_package():
         if SCENARIOS_PACKAGE in _imported_modules(path)
     ]
     assert offenders == []
+
+
+# Keys whose values are times in a scenario file.
+TIME_FIELDS = ("t", "valid_from", "valid_until", "generated_at")
+
+
+def _times(node: object) -> list[str]:
+    """Every value of a `TIME_FIELDS` key anywhere in a loaded scenario file."""
+    if isinstance(node, list):
+        return [found for item in node for found in _times(item)]
+    if not isinstance(node, dict):
+        return []
+    own = [str(v) for k, v in node.items() if k in TIME_FIELDS and v is not None]
+    return own + [found for value in node.values() for found in _times(value)]
+
+
+def test_every_committed_scenario_file_writes_its_times_as_the_schema_asks():
+    # the pattern must not refuse what the scenario files in this repository already write
+    files = sorted((REPO / "scenarios").rglob("*.yaml"))
+    times = {t for path in files for t in _times(load_yaml(path.read_text(encoding="utf-8")))}
+    assert files and times
+    assert sorted(t for t in times if not _schema_accepts_time(TIMESTAMP_PATTERN, t)) == []
