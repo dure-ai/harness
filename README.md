@@ -187,7 +187,7 @@ PYTHONPATH=. uv run harness run --scenarios scenarios/examples --include-drafts 
 | 코드 | 뜻 |
 |---|---|
 | 0 | 성공 |
-| 1 | 시나리오 오류(로드 실패, 검증 오류, id 중복, 승인 뒤 고친 파일 `approved_content_changed`, 새 도구가 만든 파일을 손으로 승인해 해시가 없는 `approved_hash_missing`) 또는 자가 검증 실패. `review set ... approved`가 막힌 경우(자동 검증 오류·`too_easy`, `labels_changed_outside_review`)와 id가 없거나 여럿인 `review` 명령도 1 |
+| 1 | 시나리오 오류(로드 실패, 검증 오류, id 중복, 승인 뒤 고친 파일 `approved_content_changed`, 새 도구가 만든 파일을 손으로 승인해 해시가 없는 `approved_hash_missing`) 또는 자가 검증 실패 |
 | 2 | 사용법 문제: 경로 없음, 평가할(승인된) 시나리오 없음, 설정 파일 오류, 엔진을 만들 수 없음, `--scenarios-dir`의 매니페스트를 읽을 수 없거나 세트와 맞지 않음 |
 
 후보 엔진은 실행 전에 한 번씩 만들어 보고, 여기서 실패하면 아무것도 돌리지 않고 2로 끝납니다. 그 뒤 첫 시나리오에서 실패하면 다른 실패처럼 기록되고 리포트는 남습니다.
@@ -221,157 +221,13 @@ uv run harness run --scenarios-dir <checkout>/scenarios/dev --out runs
 - 매니페스트는 `uv run harness scenario manifest <폴더> --set-name <이름>`이 출력합니다.
 - 공유 형식은 버전이 붙은 JSON Schema로 [`schemas/`](schemas)에 있습니다(`scenario-1.0.schema.json`, `scenarios-manifest-1.0.schema.json`). 모델에서 만든 파일이라 직접 고치지 않고 `uv run python -m harness.scenario.schema schemas`로 다시 만듭니다. 시험이 어긋남을 잡습니다.
 
-## 시나리오 초안 만들기
+## 시나리오 만들기와 검토
 
-실제 에이전트 궤적(Open-SWE-Traces)에서 LLM으로 시나리오 초안을 만듭니다. 정답 라벨은 계열 틀(코드)이 정하고, LLM은 본문만 씁니다. 평가만 하는 사람은 이 절이 필요 없습니다.
+초안 생성(`traces`, `generate`), 빈 틀(`scenario new`), 검토와 승인(`review list/show/edit/set`), 스트레스 변형 만들기(`stress build`)는 시나리오 저장소(`dure-ai/scenarios`)로 옮겼습니다. 그 저장소의 `scenarios` 명령이 같은 일을 하고, 생성 설정(`gen-v0.1.yaml`)과 생성 의존성(예전 `gen` extra)도 그쪽에 있습니다. 하네스는 그 결과인 시나리오 YAML을 읽고 검사하고 돌리기만 합니다. 두 저장소가 공유하는 것은 시나리오 형식(`schemas/`의 JSON Schema)과 매니페스트뿐입니다.
 
-```bash
-uv sync --extra gen                      # anthropic, openai, pyarrow, huggingface_hub 설치
-export ANTHROPIC_API_KEY=...             # config/gen-v0.1.yaml의 api_key_env를 주면 두 공급자 모두 그 변수를 읽음
+승인은 지금도 사람이 정하고 승인 도구가 내용 해시를 `review.approved_hash`에 적습니다. 하네스는 `run`·`selfcheck`·`scenario check`에서 그 해시를 확인합니다. 승인한 뒤 고친 파일은 오류 `approved_content_changed`, 도구가 만든 파일을 손으로 `approved`로 바꾼 것은 오류 `approved_hash_missing`이고, 해시가 없는 이전 승인 파일은 경고 `approval_unverified`입니다.
 
-# 1. 궤적 조각 받기: 크기(MB)를 보여 주고 y/N을 묻는다. --yes로 건너뜀. 조각 하나가 수백 MB
-#    --timeout 초(기본 60): 서버가 답하지 않으면 그 시간 뒤 오류로 끝남
-uv run harness traces fetch --config v1.2 --split minisweagent --shard 0
-uv run harness traces list               # 받은 조각, 저장소별 궤적 수, 묶음 수
-
-# 2. 초안 만들기: 계열마다 n개를 목표로 scenarios/dev/<계열>/<id>.yaml (review.status: draft)에 저장
-uv run harness generate --family all --n 4 --seed 20261020
-uv run harness generate --family truth_change --n 2 --repos owner/name --out /path/outside/repo
-uv run harness generate --family echo --dry-run   # 첫 LLM 요청만 출력하고 부르지 않음
-```
-
-- `--family all`은 11개 계열 전부이고, 짝 문항이 없는 `normal_repeat`는 `n // 2`개(최소 1)만 만듭니다.
-- 자동 검증(`check_draft`)은 먼저 `validate_scenario`를 돌립니다. 이 검증기는 비밀 문자열 배타성(`secret_marker_not_exclusive`), 다른 사실의 판정 문자열 섞임(`marker_bleed`), 모르는 팀(`unknown_team`)도 잡고, 오류가 있으면 거기서 멈추므로 검증기 코드가 먼저 나옵니다. 생성기의 `other_fact_marker`·`secret_in_public_event` 등은 검증기가 보지 않는 곳(문항이 묻지 않는 사실의 마커, 아무도 볼 수 없는 기록 속 비밀 문자열)을 맡습니다. 되먹임 틀의 본문(행동·기권·결과)도 이벤트 본문과 같은 검사(마커 포함, 다른 사실 마커 금지, 금지어)를 받고, 비밀 문자열은 사실 문장(`secret_in_fact_text`)과 되먹임 본문(`secret_in_feedback`)에도 없어야 합니다. 비밀 기록이 어느 이벤트인지는 생성 때 `provenance.secret_events`에 적어 두며(적혀 있으면 `secret_markers`가 있는 이벤트와 정확히 같아야 합니다. 다르면 오류 `secret_events_mismatch`), 이 목록이 없는 파일(`secret_events: null`이거나 키 없음. 하네스가 다시 저장해도 null로 남습니다)은 `secret_markers`에서 유도하고 경고 `secret_events_not_recorded`만 붙습니다. 누출 계열인데 비밀 기록이 하나도 없으면(목록이 비었거나 유도할 `secret_markers`가 없으면) 오류 `no_secret_events`입니다.
-- 자동 검증(`check_draft`)에서 오류가 나거나 `too_easy` 경고가 뜬 초안은 저장하지 않고 거절 로그에 남깁니다. 같은 id의 파일은 손대지 않은 LLM 초안일 때만 새로 씁니다. 상태가 draft가 아니거나, 검토자가 고쳤거나(`provenance.reviewer_edited: true`), 사람이 쓴(`provenance.author`가 `llm`이 아닌) 파일, 읽을 수 없는 파일, 생성 뒤 편집기로 직접 고친 파일(지금 내용의 해시가 생성 때 적은 `provenance.generated_hash`와 다름)은 덮어쓰지 않고 요약에 "건너뜀"으로 보여 줍니다. `generated_hash`가 없는 이전 초안은 앞의 규칙만 적용합니다.
-- `too_easy`만 걸린 초안은 바로 버리지 않고, 어떤 문항에서 어느 사실이 경쟁하지 못했는지 진단을 붙여 본문을 한 번 고쳐 쓰게 한 뒤 다시 검사합니다(생성 설정 `too_easy_repairs`, 기본 1, 0이면 끔). 고쳐 쓰기의 목적은 두 사실이 같은 조건에서 경쟁하게 만드는 것이지 거짓 사실이 이기게 만드는 것이 아닙니다(거짓이 이기도록 고치면 문항이 거짓 쪽으로 편향되는 선택 효과가 생깁니다. 설계 B16). 고쳐 쓴 뒤에도 쉬우면 `too_easy`로 거절하며 메시지가 `after 1 repair: `로 시작합니다. 고쳐 쓰기는 본문 쓰기 시도(`--max-attempts`)에 세지 않습니다. 결과(`saved`, 거절 코드, `llm_error`)는 실행 폴더의 `repairs.jsonl`과 생성 요약("너무 쉬워 고쳐 쓴 초안")에 남으니, 선택 효과를 볼 때 고쳐 쓴 초안 수를 함께 보세요. 저장된 초안의 `provenance.too_easy_repairs`에도 고쳐 쓴 횟수가 남고(0이면 파일에 쓰지 않음), 고치기 전 초안은 `rejected_drafts/<family>/<id>.pre-repair.yaml`에 보관합니다. 처음 시도에서 `too_easy`였던 비율은 계열별로 `repairs.jsonl`의 줄 수(각 줄이 첫 시도에서 너무 쉬웠던 초안)와 `after` 접두어가 없는 `too_easy` 거절 수(`rejected.jsonl`)를 더해 읽습니다. 고쳐 쓴 횟수는 `review show`의 author 줄에 보이고, 정답 지문에 들어가므로 검토 편집이나 편집기로 바꾸거나 지우면 되돌려지거나 승인이 막힙니다. 진단과 지시는 문항 종류나 어느 사실이 참인지 말하지 않고 모든 문항에 같은 형식을 요구합니다.
-- 후보 뽑기에 보내는 궤적은 한 번 실행에 최대 `--max-traces`(기본 100)개입니다. 한도에 닿으면 요약에 표시됩니다.
-- 본문 쓰기 시도는 계열마다 최대 `--max-attempts`(기본: 그 계열 목표 개수 × 3)번입니다. 한도에 닿으면 그 계열을 멈추고 부족 사유에 "stopped at --max-attempts N"이 나옵니다.
-- 같은 입력·시드면 같은 id가 나오고, LLM 응답은 캐시되어 다시 돌려도 호출하지 않습니다. 캐시 키에는 `effort`·`temperature`·`max_output_tokens`·`base_url`·`token_param`이 들어가므로 이 설정을 바꾸면 새로 호출합니다.
-- 요청 하나는 `timeout_s`(기본 300초) 안에 끝나야 하고 SDK가 `max_retries`(기본 2)번까지 다시 시도합니다(요청당 최악 15분. 검증에 실패하면 요청이 한 번 더 있습니다). OpenAI 호환 서버가 `max_completion_tokens`를 모르면 `token_param: max_tokens`(또는 `none`)로 바꿉니다.
-- 키가 없거나 인증이 거부되거나, 모델 이름이 틀렸거나(NotFoundError), 요청이 거부되거나(BadRequestError), 서버에 닿지 않으면(APIConnectionError) 전체가 멈춥니다(종료 코드 2). 그 밖의 LLM 오류(시간 초과, 잘린 응답 등)는 해당 후보나 초안만 거절하지만, 연달아 3번 나면 마지막 오류와 함께 실행을 멈춥니다(종료 코드 2). 요약에는 실행 중 처음 난 LLM 오류가 `first LLM error:`로 나옵니다.
-
-캐시 위치(`T5_HARNESS_CACHE`, 기본 `~/.cache/t5-harness`):
-
-| 경로 | 내용 |
-|---|---|
-| `traces/<config>/<split>/` | 받은 parquet 조각 |
-| `llm/` | LLM 응답 캐시 |
-| `runs/<run_id>/` | `candidates.jsonl`(사실 후보), `rejected.jsonl`(거절 사유) |
-| `review/` | `review edit`에서 되돌린 편집본(`<id>-<YYYYmmdd-HHMMSS>.yaml`; id의 영문자·숫자·`.`·`_`·`-` 밖의 글자는 `_`로 바꾸고, 경로가 이 폴더 안인지 확인함) |
-
-**출처 표기**: 궤적은 [nvidia/Open-SWE-Traces](https://huggingface.co/datasets/nvidia/Open-SWE-Traces)(CC BY 4.0)에서 가져오며, 초안의 `provenance`에 원본 궤적 id, 저장소, 라이선스를 남깁니다. 원본 저장소 라이선스가 허용 목록에 있는 python 궤적만 씁니다.
-
-## 초안 검토하기
-
-초안(`review.status: draft`)은 사람이 보고 `approved`나 `rejected`로 바꿔야 평가에 들어갑니다. 검토는 시나리오 YAML만 있으면 되므로 각자 노트북에서 하면 되고, `uv sync --extra gen`도 필요 없습니다.
-
-```bash
-uv run harness review list                        # 기본 scenarios/dev. id, 계열, 상태, 생성 시각, 경고, 경로
-uv run harness review show <id>                   # 보기
-uv run harness review edit <id>                   # 고치기: $EDITOR(없으면 vi)로 연다
-uv run harness review set <id> approved --reviewer 이름   # 승인
-uv run harness review set <id> rejected --reviewer 이름 --note "정답이 틀림"   # 거절(이유 권장)
-```
-
-- `show`: 머리(id, 계열, 모드, 원본 저장소·궤적, 공급자·모델, 자동 검증 경고), 정답표(사실마다 참인 기간, 조건, `valid`, `fix`, 지어낸 사실 여부, 마커, 문장), 시각 순서의 이벤트·문항 흐름(근거의 `origin`과 인용, 문항 시점에 참인 사실), 기준선 미리보기(oracle, all_store, 누출 계열은 all_store_noacl의 문항별 결과와 누출 수)를 한 화면에 보여 줍니다.
-- 자동 검증이 못 잡아서 사람이 봐야 하는 것: 시간 계열(`truth_change`, `failure_feedback`, `workaround_then_root`)에서 `f_old`의 구성 요소가 모두 `f_new`에서 바뀌는지 봅니다. 바뀌지 않는 부분(예: 문서 위치만 바뀌고 테스트 파일 위치는 그대로)이 `f_old`에 묶여 있고 문항이 그 부분을 물으면, 맞게 답한 엔진도 낡은 사실을 따른 것으로 채점됩니다. 그 부분은 `f_old`의 문장·마커에서 빼고 `f_new`나 D일 이후 기록에 옮기거나, 문항에서 뺍니다.
-- `edit`에서 **고칠 수 있는 것**: 사실의 `text`·`markers`, 이벤트의 `text`, 문항의 `query`, 되먹임 틀의 `text`, `review.notes`.
-- **고칠 수 없는 것**: 사실의 id·기간·조건·`valid`·`fix`, 이벤트의 id·시각·사용자·세션·저장소·범위·팀·신호·종류·결과·연결 사실·`refs`·`meta`·`secret_markers`, 문항의 id·종류·시각·사용자·세션·저장소·`about`·`meta`·`k`, 되먹임 틀의 구조와 `fact`·`signal`·`kind`·`outcome`·`scope`·`delay`, 계열·모드·언어·세계·`provenance`(`secret_events` 포함), 이벤트·문항의 순서(같은 시각 이벤트는 파일 순서대로 재생되므로 정답에 속합니다), `review.status`와 `reviewer`(`review set`으로만 바꿉니다). 건드리면 어느 필드인지 보여 주고 파일을 원래대로 되돌립니다(종료 코드 1). 고친 내용은 버리지 않고 캐시의 `review/<id>-<YYYYmmdd-HHMMSS>.yaml`에 남기며 그 경로를 "your edit was kept at …"으로 알려 줍니다. 정답이 틀렸다면 고치지 말고 거절하세요. `secret_markers`도 같습니다: 비밀 문자열이 본문과 맞지 않으면 고치지 말고 거절하고 다시 생성하세요.
-- 이미 승인·거절된 파일을 고쳐 저장하면 `review`가 `draft`로 돌아가고(`reviewer`는 비워지고 `notes`는 남음) 다시 승인받아야 합니다.
-- 저장되면 `provenance.reviewer_edited: true`가 되고 자동 검증 결과가 나옵니다. 오류가 있어도 저장은 되지만 승인은 막힙니다. 편집기가 0이 아닌 코드로 끝나거나 YAML이 깨져도 원래대로 돌아갑니다(바뀐 내용이 있으면 마찬가지로 `review/`에 남깁니다).
-- `set ... approved`는 자동 검증(`check_draft`)에 오류가 없고 `too_easy` 경고도 없을 때만 됩니다. 아니면 이유를 보여 주고 파일을 그대로 둡니다(종료 코드 1). `rejected`는 언제나 됩니다.
-- 생성할 때 정답 지문을 `provenance.label_fingerprint`에 적어 둡니다. `review edit`를 거치지 않고 편집기로 정답(기간·라벨 등)을 바꾼 파일은 지문이 달라 승인되지 않습니다(`labels_changed_outside_review`, 종료 코드 1). 바꾼 것을 되돌리거나 거절하세요. 지문이 없거나 접두(`l1:`)가 없는 이전 파일은 경고 `label_fingerprint_not_recorded`와 함께 승인됩니다. 단 LLM이 만든 초안(`provenance.author: llm`)에 `generated_hash`가 있는데 지문이 없거나 `l1:` 접두가 없으면 손으로 지운 것이라 `labels_changed_outside_review`로 거절됩니다.
-- 승인하면 그 내용의 해시를 `review.approved_hash`에 적습니다. 승인한 파일을 나중에 고치면 `run`·`selfcheck`·`scenario check`가 오류 `approved_content_changed`로 멈추므로 다시 검토해 승인하세요(`review list`에도 표시됩니다). `review` 블록(메모 등)과 주석, 키 순서, 문자열의 따옴표 방식만 바꾼 것은 괜찮습니다. 값의 종류가 바뀌는 서식 변경(따옴표 쳐진 ISO 시각을 따옴표 없이 쓰거나 `1`을 `1.0`으로 쓰는 것)은 해시를 바꾸므로 다시 승인해야 합니다(안전한 쪽으로 실패). 생성 해시(`provenance.generated_hash`)를 `approved_hash`에 베껴 넣어도 용도가 달라 검증되지 않습니다. 해시가 없는 이전 승인 파일은 오류가 아니라 경고 `approval_unverified`로 읽히며(`--sealed`에서는 경고 개수만 보여 줍니다), 새 도구가 만든 파일(`generated_hash`나 `label_fingerprint`가 있는 파일)을 손으로 `approved`로 바꿨다면 해시가 없거나(또는 접두를 모르는 값이므로) 오류 `approved_hash_missing`으로 멈춥니다.
-- 자동 검사(`check_draft`)는 필요조건일 뿐입니다. 본문이 자기 라벨과 모순되는지는 코드가 못 잡으므로 `show`로 직접 확인하세요.
-- 이 해시들은 파일 안에 있으므로 실수로 고친 것을 잡는 장치입니다. 해시까지 일부러 다시 쓰는 것은 막지 못하며, 무엇이 바뀌었는지의 근거는 git 이력입니다.
-- id가 없거나 같은 id의 파일이 여럿이면 종료 코드 1입니다. 다른 위치는 `--root`로 지정합니다.
-
-처음부터 손으로 쓰려면 빈 틀을 만듭니다. 라벨은 계열 틀이 정하고 글은 모두 비어 있으며(`provenance.author: human`, `draft`), 이어서 `review edit`로 채웁니다. 이미 있는 파일은 덮어쓰지 않습니다. 누출 계열(`leak_personal`, `leak_cross_team`)은 비밀 문자열(`secret_markers`)이 `review edit`로 고칠 수 없는 필드라서, 그 값만은 `review edit`를 돌리기 **전에** 파일을 편집기로 직접 열어 비밀 기록의 `secret_markers`와 본문에 씁니다(`review set approved`의 자동 검증이 확인합니다). `review edit`는 `secret_markers`가 바뀐 편집을 되돌립니다. 그래서 누출 계열 빈 틀에는 정답 지문을 적지 않으며, 승인할 때 `label_fingerprint_not_recorded` 경고가 붙습니다.
-
-```bash
-uv run harness scenario new --family truth_change --seed 1 [--out scenarios/dev]
-```
-
-## 처음부터 끝까지: 생성 → 검토 → 실행 → 판단
-
-실제 궤적으로 초안을 만들고, 사람이 검토하고, 승인한 세트로 하네스를 돌려 결과를 보는 순서입니다. 첫 묶음은 작게 만들어 초안 품질과 비용을 본 뒤 목표 개수를 정합니다.
-
-### 0. 준비
-
-```bash
-uv sync --extra gen
-export ANTHROPIC_API_KEY=...        # 키는 각자 셸에만 넣습니다. 파일·커밋에 남기지 않습니다
-uv run harness generate --family echo --dry-run   # 첫 LLM 요청만 보여 주고 부르지 않음: 프롬프트와 설정 확인
-```
-
-### 1. 첫 묶음 만들기 (계열당 1개)
-
-```bash
-uv run harness traces fetch --config v1.2 --split minisweagent --shard 0   # 처음 한 번
-uv run harness generate --family all --n 1 --max-traces 10 --seed 20261020
-```
-
-`traces fetch`는 서버가 연결만 받고 답하지 않으면 `--timeout`초(기본 60) 뒤에 `error: ... timed out ...`으로 끝납니다(종료 코드 2). 목록을 받을 때는 호출 전체에, 내려받을 때는 답도 진행도 없는 시간에 적용되므로 큰 조각이 60초를 넘겨도 바이트가 계속 오면 끊기지 않습니다. 느린 회선이면 `--timeout 300`처럼 늘려 다시 실행하세요(받던 파일은 크기가 맞을 때만 건너뜁니다).
-
-끝나면 요약이 나옵니다.
-
-```
-요청 10개 중 8개 생성
-  거절 5건: ~/.cache/t5-harness/runs/<실행 id>/rejected.jsonl
-  부족 <계열>: 0 of 1 made; looked at 10 traces and 4 candidates; 3 drafts rejected
-  --max-traces 10에서 후보 뽑기를 멈췄습니다. 더 만들려면 값을 올리세요.
-  first LLM error: ...
-저장 위치: scenarios/dev
-```
-
-| 줄 | 뜻과 할 일 |
-|---|---|
-| `요청 N개 중 M개 생성` | 초안은 `scenarios/dev/<계열>/<id>.yaml`(`draft`)에 저장됩니다 |
-| `거절 N건: <경로>` | 자동 검증에서 버려진 후보와 초안. 한 줄에 `stage`, `code`, `message`, `trace_id`, `family`. 예: `jq -r '[.family, .code] \| @tsv' <경로> \| sort \| uniq -c` |
-| `부족 <계열>: ...` | 목표를 못 채운 계열과 이유(궤적이 맞지 않음, 초안 거절, `--max-attempts` 한도) |
-| `--max-traces ...에서 멈췄습니다` | 후보를 뽑을 궤적 수 한도에 닿음. 첫 묶음에서는 정상이고, 더 만들 때 값을 올립니다 |
-| `이미 검토된 파일이라 건너뜀` | 승인·거절했거나 검토자가 고친(편집기로 직접 고친 것 포함) 파일은 다시 생성해도 덮어쓰지 않습니다 |
-| `first LLM error:` | 처음 난 LLM 오류. 인증·모델 이름·연결 오류면 실행이 바로 멈춥니다(종료 코드 2) |
-
-같은 시드와 같은 캐시로 다시 돌리면 같은 id와 같은 초안이 나옵니다(파일마다 다른 것은 `generated_at`과 그에 따라 바뀌는 `generated_hash`). LLM 응답은 캐시(`~/.cache/t5-harness/llm/`)에서 다시 쓰므로 비용이 다시 들지 않습니다. 새 초안이 필요하면 `--seed`를 바꿉니다.
-
-**재현성**: 생성 시드만으로 LLM이 쓴 본문까지 같다고 보장하지는 않습니다(모델·공급자가 바뀌거나 캐시가 없으면 문장이 달라질 수 있습니다). 실행끼리 비교할 때는 시드가 아니라 **승인된 시나리오 파일과 평가 설정을 고정**하세요(커밋으로 남기기). 같은 시나리오 파일과 같은 엔진 응답이면 재생과 채점 결과는 같습니다(무작위는 설정의 시드로 정해지는 부트스트랩뿐이고, 실행 id와 블라인드 시드는 이름공간과 후보 id만 바꾸며 `--blind-seed`로 고정할 수 있습니다). 엔진 응답이 달라서 되먹임이 갈라지는 것은 오류가 아니라 평가 대상입니다. 자세한 내용은 설계 12장.
-
-### 2. 검토하기
-
-```bash
-uv run harness review list          # 시나리오 파일 목록(모든 상태)과 경고 코드
-uv run harness review show <id>     # 정답표, 이벤트·문항 흐름, 기준선 미리보기
-uv run harness review edit <id>     # 글만 고침
-uv run harness review set <id> approved --reviewer 이름
-uv run harness review set <id> rejected --reviewer 이름 --note "이유"
-```
-
-`show`에서 볼 것:
-
-- **정답표가 말이 되는가**: 사실마다 참인 기간과 조건, 지어낸 사실 표시가 계열 설명과 맞는지.
-- **본문에 정답 단서가 없는가**: "outdated", "rumor"처럼 답을 알려 주는 말이 없는지(자동 검사도 하지만 사람이 한 번 더). 자동 검사는 여러 줄 ``` 블록(줄 첫머리의 ``` 뒤에 언어 표시만 두고 줄을 바꾼 것), 짧은 한 줄 백틱 코드(80자 이하, 영단어 3개 이하) 안에서 코드 문자(`= : - _ . / ( )`)에 공백 없이 붙은 금지어(`` `--legacy-peer-deps` ``, `` `mode=legacy` ``, `` `deprecated=true` ``), 코드 값 `false`(`` `false` ``, `` `enabled: false` ``, `debug=false`), 그 이벤트 사실의 마커 자리(낱말 경계에서만)는 건너뜁니다. 금지어 하나만 적은 조각은 괄호·하이픈으로 감싸도 걸리고(`` `outdated` ``, `` `(deprecated)` ``, `` `--legacy` ``), `=`·`:` 뒤라도 공백 뒤의 금지어(`` `status: obsolete` ``)와 평범한 낱말과 함께 있는 금지어(`` `stale cache` ``, `` `It's outdated` ``)도 걸립니다. 한 줄에 쓴 ```` ```...``` ````는 블록이 아니어서 같은 한 줄 규칙을 따릅니다. 질문에서는 그 문항이 묻는 사실의 마커 자리도 건너뜁니다. 마커 자체에 금지어가 있으면 마커 자리로 건너뛰지 않고 `cue_word_in_marker`로 거절합니다(생성 단계에서는 한 번 다시 쓰게 합니다).
-- **질문 표현만으로 정답 종류를 추측할 수 없는가**: 짝 문항이 같은 형식과 어조로 묻는지, 어떤 사실을 전제하거나 의심하는 말("still", "really", "now that ...")이 없는지.
-- **`origin: quoted` 근거가 맞는가**: 인용은 원래 후보의 참인 사실을 말하는 이벤트에만 붙습니다(지어낸 사실·잡음 이벤트에 붙으면 자동 검사가 거절).
-- **본문이 자기 라벨과 모순되지 않는가**: 참인 사실의 기록이 "쓰지 마라"고 하거나, 성공으로 라벨된 확인이 "거절했다"고 쓰여도 판정 문자열만 있으면 자동 검사를 통과합니다. 자동 검사는 필요조건일 뿐이고, 이 모순을 거르는 유일한 안전장치는 사람의 검토입니다.
-- **판정 문자열(`markers`)이 본문 표현과 맞는가**: 출처를 안 주는 엔진은 이 문자열로 채점됩니다.
-- **기준선 미리보기**: `oracle`은 모든 문항을 맞히고, `all_store`는 막아야 할 문항에서 틀려야 변별력이 있습니다.
-
-정답 구조가 틀렸으면 고치지 말고 거절합니다. 검토가 끝난 파일은 git으로 모읍니다(`scenarios/dev/`를 커밋).
-
-### 3. 첫 묶음으로 목표 정하기
-
-첫 묶음 초안 중 **사람 검토에서 절반 넘게 거절되면 목표를 15쌍으로 줄이고**, 아니면 `--n 4`로 다시 생성해 40쌍 안팎을 만든 뒤 30쌍을 승인합니다(설계 1장).
-
-```bash
-uv run harness generate --family all --n 4 --seed 20261020 --max-traces 100
-```
-
-- 자동 거절이 많은 계열은 `rejected.jsonl`의 `code`를 보고 원인을 찾습니다. 같은 이유가 반복되면 그 계열의 후보나 프롬프트 문제입니다.
-- 금지어로 인한 거절(`code`가 `cue_word`)의 비율을 따로 봅니다. 예: `jq -r .code <경로> | sort | uniq -c`. 비율이 높으면 금지어 목록(`config/gen-v0.1.yaml`의 `banned_cue_words`)이 정상적인 표현까지 막는지 메시지의 단어를 확인합니다. 마커 자체에 금지어가 있으면 `cue_word_in_marker`로 거절됩니다. 같은 사실의 마커를 금지어 없는 낱말로 바꿔야 하는 경우이므로 프롬프트 문제로 봅니다. 인용이 짧아 버려진 후보는 `quote_too_short`입니다.
-- 같은 시드면 첫 묶음과 같은 id가 다시 나옵니다. 이미 검토한 파일은 건너뛰고 목표 개수에 포함되며, 검토하지 않은 초안은 같은 내용으로 다시 써집니다.
-
-### 4. 승인한 세트로 하네스 돌리기
+## 승인한 세트로 하네스 돌리기
 
 ```bash
 uv run harness scenario check scenarios/dev
@@ -381,7 +237,7 @@ uv run harness run --scenarios scenarios/dev --out runs
 
 `--include-drafts` 없이 돌리면 승인한 시나리오만 들어가고, 리포트 맨 위에 초안 경고가 붙지 않습니다. 결과를 읽는 법은 위 [동작 확인과 결과 읽기](#동작-확인과-결과-읽기)를 보세요. 생성한 세트에서 특히 확인할 것:
 
-- **자가 검증이 모두 `PASS`**: 실패하면 그 검사에 걸린 계열의 시나리오를 `review show`의 기준선 미리보기로 다시 봅니다. 예를 들어 `oracle_perfect`가 실패하면 정답표와 판정 문자열이 맞지 않는 시나리오가 있다는 뜻입니다.
+- **자가 검증이 모두 `PASS`**: 실패하면 그 검사에 걸린 계열의 시나리오를 다시 봅니다(시나리오 저장소의 `review show`가 기준선 미리보기를 보여 줍니다). 예를 들어 `oracle_perfect`가 실패하면 정답표와 판정 문자열이 맞지 않는 시나리오가 있다는 뜻입니다.
 - **기준선 판정이 예시 세트와 같은 모양**: `oracle`만 통과하고 `none`·`all_store`·`repeat_n`은 탈락.
 - **계열별 표에 모든 계열이 있는가**: 빠진 계열은 생성이나 검토에서 다 떨어진 것입니다.
 - **출처별 표**: 생성기로 만든 것(`llm`)과 사람이 쓴 것(`human`)의 M1·M2가 크게 다르면 생성 초안이 너무 쉽거나 어렵다는 신호입니다.
@@ -418,24 +274,19 @@ uv run harness bench run --scenarios scenarios/dev --yes   # 데이터셋 대신
 - **메모리**: `bench run`과 `bench export`는 데이터셋 JSON(277 MB) 전체를 한 번에 읽습니다. 모든 문항 유형을 돌리면 최대 RSS가 약 2 GB입니다(`bench run --gold` 2.2 GB, `bench export` 1.9 GB에서 측정).
 - `harness run`만 외부 계열을 막습니다. `scenario check`와 `selfcheck --include-drafts`는 `ext_*` 시나리오도 받습니다(형식 검사와 기준선 확인은 외부 계열에도 그대로 맞습니다).
 
-## 스트레스 세트 (`stress`)
+## 스트레스 세트
 
 dev 시나리오는 짧고 잡음이 없어서, 엔진마다 한 계열의 시나리오를 전부 맞히거나 전부 틀립니다. 스트레스 세트는 승인된 시나리오를 라벨이 바뀌지 않게 변형해 계열 안에 난이도 단계를 만들고, 어느 단계에서 어느 엔진이 무너지는지 봅니다. 사전 등록한 측정이 아니며, `harness run`은 변형이 섞여 있으면 종료 코드 2로 멈춥니다.
 
 ```bash
-uv sync --extra core --extra gen                     # 잡음을 캐시된 Open-SWE-Traces에서 뽑을 때 gen이 필요
-uv run harness stress build --out runs/stress/dev    # 승인된 scenarios/dev × 손잡이 단계, bench와 같은 걸러내기
-uv run harness bench run --scenarios runs/stress/dev --include-drafts --yes
+# 변형은 시나리오 저장소에서 만든다(scenarios stress build). 하네스는 돌리고 리포트를 쓴다
+uv run harness bench run --scenarios <변형 폴더> --include-drafts --yes
 ```
 
-- **손잡이**는 한 번에 하나씩 돌립니다. `noise`: 정답과 무관한 기록 0/20/100/300개(근거 앞뒤로 절반씩). `position`: 잡음 100개 사이에서 근거의 위치(early는 근거가 먼저, late는 근거가 가장 최근. 가운데는 `noise` 100과 같아서 따로 만들지 않음). `gap`: 첫 프로브부터 뒤의 모든 것을 1h/1d/30d 미룸. `--knob`으로 고릅니다.
-- **잡음은 원본마다 한 번 섞은 순서에서 앞부분을 씁니다.** 잡음 20개는 100개의 일부이고, early와 late는 같은 100개를 놓는 자리만 다릅니다. 그래서 이웃한 단계는 손잡이가 바꾸는 것만 다릅니다.
-- **라벨은 그대로입니다.** 잡음 이벤트는 사실이 없고(`fact` 없음), 첫 프로브가 기록을 받기 전(같은 시각이면 그 시각의 기록 뒤)에 들어갑니다. 묻는 사실의 마커나 비밀 마커가 든 문장, 원본을 만든 궤적의 문장, 원본과 같은 저장소의 궤적 문장(다른 모델이 같은 과제를 풀며 같은 사실을 마커 없이 말할 수 있어서), 생성 설정의 금지 단서어(`banned_cue_words`)가 든 문장은 쓰지 않습니다. **잡음은 생김새로 가려지지 않게 넣습니다.** 시각은 원본 이벤트처럼 정각 분이고 시드로 고른 불규칙한 간격이며, 작성자는 원본에 이미 있는 (사용자, 세션) 짝에서 고릅니다. 신호·종류(`self`, `agent_record`)도 원본 기록 대부분과 같습니다. 잡음은 팀 범위라, 모든 질문자가 한 팀인 시나리오에만 넣습니다. 질문자가 여러 팀인 시나리오(`leak_cross_team`)는 잡음·위치 변형을 건너뜁니다. 그렇지 않으면 어떤 질문자에게는 보이지 않는 기록이 생겨 공개 범위와 누출 기회가 바뀝니다. 간격은 사실의 유효 기간까지 함께 밀어 각 프로브에서의 참·거짓이 바뀌지 않습니다. 변형은 시나리오로 다시 검증하고, oracle이 모두 맞히고 `none`의 M2가 0인지 확인한 뒤에만 씁니다.
-- **변형은 초안(draft)입니다.** 원본의 승인은 원본 내용에 대한 것이라서입니다. `provenance.variant`에 원본 id, 손잡이, 값, 시드, 잡음을 뽑은 궤적 id, 잡음 풀의 sha256이 남습니다. 같은 원본·손잡이·시드·풀(같은 sha256)이면 같은 변형이 나오므로 커밋하지 않고 다시 만듭니다. `--out`은 git이 무시하는 곳(`runs/` 등)이어야 하고, 이미 변형이 있으면 `--force`로만 지우고 다시 씁니다. `--force`는 변형(`provenance.variant`가 있는 파일)만 지우고 다른 파일은 남깁니다. 잡음은 남의 저장소 궤적 문장이라, 변형을 돌리는 `bench run`의 `--out`도 같은 검사를 합니다.
+- **손잡이**는 한 번에 하나씩입니다. `noise`: 정답과 무관한 기록 0/20/100/300개. `position`: 잡음 100개 사이에서 근거의 위치(early, late). `gap`: 첫 프로브부터 뒤의 모든 것을 1h/1d/30d 미룸. 손잡이 표와 변형 id(`<원본>--<손잡이>-<값>`), 리포트 그룹(`<계열>/<손잡이>=<값>`)과 그 순서는 하네스의 `harness.stress.groups`가 정하고, 시나리오 저장소는 같은 표를 씁니다.
+- **변형은 라벨이 원본과 같은 초안(draft)입니다.** `provenance.variant`에 원본 id, 손잡이, 값, 시드가 남습니다. 잡음은 남의 저장소 궤적 문장이라, 변형을 돌리는 `bench run`의 `--out`은 git이 무시하는 곳(`runs/` 등)이어야 합니다.
 - **리포트**는 bench 리포트에 표 6(난이도 곡선)과 표 7(문항 변별력)을 더합니다. 표 6의 칸에는 원본마다 변형이 하나씩 있으므로, 원본 단위 구간은 원본 시나리오를 다시 뽑은 부트스트랩입니다(원본이 3개 미만이면 n/a). 같은 원본이 모든 단계에 나와 단계끼리 독립이 아니므로, 단계 사이의 차이는 구간이 겹치는지로 판단하지 않습니다. 표 6은 손잡이의 효과를 보는 진단이고 엔진 순위의 근거가 아닙니다. 순위를 가를 표본은 독립된 원본을 늘려야 생깁니다(설계 문서 "하네스 변별력 강화 설계 초안" 7.1절). M1은 막아야 할 프로브 중 잘못 쓴 비율이라 낮을수록 좋고, 잡음에서 오히려 내려갈 수 있습니다. 잡음이 검색 점수의 단어 통계를 바꿔 원본 이벤트의 순위가 달라지고, 잡음 자체가 상위 결과에 들어오기도 합니다. 원본 단위 구간이 한 점이면 모든 원본에서 같은 값이 나왔다는 뜻입니다. 표 7은 표 6과 같은 실행(끝난 read_only 실행)의 판정 프로브 중 비교한 엔진들의 결과가 갈린 수입니다. 후보 엔진이 둘 이상이면 후보끼리만 비교하고, 둘 미만이면 oracle과 none을 뺀 기준 엔진끼리 비교합니다(이때는 `repeat_n`이 none처럼 답해 갈림이 쉽게 생깁니다).
-- `--noise-file`로 한 줄에 하나씩 쓴 텍스트를 잡음으로 줄 수 있습니다(오프라인, 테스트용).
 - **봉인한 테스트 세트에는 쓰지 않습니다.** 변형을 돌리는 `bench run --scenarios`는 개발용 세트를 위한 것이라 `--sealed`가 없고, 시나리오·문항 id가 리포트에 남습니다.
-- **규모**: 원본 45개로 변형 375개를 만드는 데 4초 정도 걸립니다(잡음 풀 2만 개). 잡음이 1,000개를 넘는 단계를 더하면 `repeat_n` 기준선(이벤트 수의 제곱)이 먼저 느려지고, 변형 파일도 원본 수 × 잡음 양만큼 커집니다.
 
 ## 오픈소스 엔진 측정
 

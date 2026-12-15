@@ -6,7 +6,7 @@ import pytest
 from typer.testing import CliRunner
 
 from harness.bench import datasets
-from harness.bench.dataset import FetchError, RemoteFile, bench_cache, fetch_file, is_cached
+from harness.bench.dataset import CACHE_ENV, FetchError, RemoteFile, bench_cache, cache_root, fetch_file, is_cached
 from harness.cli import app
 
 runner = CliRunner()
@@ -60,8 +60,18 @@ def test_fetch_stops_reading_one_byte_past_the_expected_size(tmp_path: Path) -> 
 
 
 def test_bench_cache_follows_the_harness_cache_variable(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setenv("T5_HARNESS_CACHE", str(tmp_path))
+    monkeypatch.setenv(CACHE_ENV, str(tmp_path))
     assert bench_cache("longmemeval-s") == tmp_path / "bench" / "longmemeval-s"
+
+
+@pytest.mark.parametrize("unset", [True, False], ids=["unset", "empty"])
+def test_cache_root_defaults_to_the_home_cache(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, unset: bool) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    if unset:
+        monkeypatch.delenv(CACHE_ENV)
+    else:
+        monkeypatch.setenv(CACHE_ENV, "")
+    assert cache_root() == tmp_path / ".cache" / "t5-harness"
 
 
 class FakeDataset:
@@ -82,7 +92,7 @@ class FakeDataset:
 
 
 def test_bench_list_and_fetch_cli(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, served: Any) -> None:
-    monkeypatch.setenv("T5_HARNESS_CACHE", str(tmp_path))
+    monkeypatch.setenv(CACHE_ENV, str(tmp_path))
     body = b"hello bench"
     fake = FakeDataset([RemoteFile("d.json", served(body), len(body), hashlib.sha256(body).hexdigest())])
     monkeypatch.setitem(datasets.DATASETS, "fake", fake)

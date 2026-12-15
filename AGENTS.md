@@ -22,7 +22,7 @@ Run all of the first four before you commit. Do not assume a failure was already
 - **Do not pass hidden labels to an engine.** Before adding a field to `Event` or `Query`, check that it cannot leak the answer.
 - **Values that affect scores live in `config/eval-v0.1.yaml`,** not in code. Changing one means raising `version` and re-measuring every engine, so ask before you do.
 - **A new engine instance per scenario.** State that carries over between scenarios corrupts the results.
-- **Do not approve scenarios by editing `review.status`.** Approval goes through `uv run harness review set`, which records the hash, and it is a human decision.
+- **Do not approve scenarios by editing `review.status`.** Approval goes through `scenarios review set` in the scenario repository, which records the hash, and it is a human decision.
 - **Do not commit `runs/`** or any API key or model credential.
 
 ## Issues and pull requests

@@ -4,12 +4,14 @@ from pathlib import Path
 
 import pytest
 
+from harness.bench.dataset import CACHE_ENV
+
 
 @pytest.fixture(autouse=True)
 def _private_cache(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Point the generation cache at a temporary directory, so no test touches ~/.cache."""
+    """Point the download cache at a temporary directory, so no test touches ~/.cache."""
     root = tmp_path_factory.mktemp("cache")
-    monkeypatch.setenv("T5_HARNESS_CACHE", str(root))
+    monkeypatch.setenv(CACHE_ENV, str(root))
     return root
 
 

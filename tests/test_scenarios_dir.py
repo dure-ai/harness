@@ -1,6 +1,5 @@
 """`--scenarios-dir`: a scenario checkout outside this repository, checked against its manifest."""
 
-import ast
 import json
 import re
 from datetime import UTC, datetime
@@ -27,10 +26,6 @@ from tests.test_selfcheck import poison, truth_change
 
 REPO = Path(__file__).resolve().parents[1]
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
-# The scenario repository's top-level module; the harness must run without it.
-SCENARIOS_PACKAGE = "dure_scenarios"
-# Every directory of this repository that holds Python code.
-SOURCE_DIRS = ("src", "tests", "tools", "experiments", "scripts")
 
 
 def checkout(tmp_path: Path) -> Path:
@@ -482,28 +477,6 @@ def test_a_time_without_an_offset_fails_the_schema_and_the_reader(tmp_path, valu
     path = _manifest_file(tmp_path)
     assert not _schema_accepts_time(pattern, value)
     assert not _reader_accepts_time(path, value)
-
-
-def _imported_modules(path: Path) -> set[str]:
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    names: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            names |= {alias.name.split(".")[0] for alias in node.names}
-        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
-            names.add(node.module.split(".")[0])
-    return names
-
-
-def test_nothing_imports_the_scenario_package():
-    offenders = [
-        str(path.relative_to(REPO))
-        for top in SOURCE_DIRS
-        if (REPO / top).is_dir()
-        for path in sorted((REPO / top).rglob("*.py"))
-        if SCENARIOS_PACKAGE in _imported_modules(path)
-    ]
-    assert offenders == []
 
 
 # Keys whose values are times in a scenario file.

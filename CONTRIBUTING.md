@@ -33,7 +33,7 @@ uv run pytest -q -W error       # tests, warnings as errors
 
 CI runs these four on every PR. Run them before you push. The ruff rules are in `pyproject.toml`: docstrings, pyflakes, import order, bugbear, pyupgrade and simplifications; `uv run ruff check --fix src tests` fixes most findings. The code is not run through `ruff format`. basedpyright fails on any warning that is not in `.basedpyright/baseline.json`. When you fix a warning, the next run drops it from that file; commit the change. Accept a new warning on purpose with a targeted `# pyright: ignore[rule]` on its line, not a new baseline entry.
 
-If you change scenarios, also run `uv run harness scenario check <path>`. Approve a scenario with `uv run harness review set <id> approved --reviewer <name>`, not by editing `review.status` by hand. Run outputs under `runs/` are not committed.
+If you change scenarios, also run `uv run harness scenario check <path>`. Scenarios are generated, reviewed and approved in the scenario repository (`scenarios review set <id> approved --reviewer <name>`), never by editing `review.status` by hand; the harness checks the approval hash that command records. The scenario repository is private, so if you change an approved file under `scenarios/dev`, a maintainer re-approves the change there; until then the harness refuses the edited file. Run outputs under `runs/` are not committed.
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes the structure and the rules the harness must keep, such as no randomness and no LLM on the scoring path.
 

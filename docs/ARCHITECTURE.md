@@ -38,7 +38,7 @@ scenarios/*.yaml ──load_set──▶ Scenario ──validate_scenario──�
 
 | 층 | 모듈 | 역할 |
 |---|---|---|
-| 진입점 | `cli.py` | Evaluation commands (`scenario check`, `selfcheck`, `run`, `seeds`) and draft commands (`scenario new`, `review`, `traces`, `generate`). It only chains the steps and holds no judging logic |
+| 진입점 | `cli.py` | Evaluation commands (`scenario check`, `scenario manifest`, `selfcheck`, `run`, `seeds`, `bench`, `extbench`). It only chains the steps and holds no judging logic. Generating, reviewing and approving scenarios, and building stress variants, happen in the scenario repository |
 | | `extbench_run.py` | `harness extbench run`: one config runs every engine on the dev set (`harness run`) and on LoCoMo and LongMemEval-S (`tools/extbench`, where models answer and judge) as subprocesses, skips finished steps, and writes one comparison table. Not on the scoring path |
 | 산출 | `report.py` | 네 개의 리포트 파일, 엔진 이름 가리기(blind id), sealed 모드 |
 | | `seeds.py` | Seed spread report: per-seed `Metrics` → mean and [min, max], and the probes whose result changed across seeds (`seeds` command) |
@@ -59,11 +59,9 @@ scenarios/*.yaml ──load_set──▶ Scenario ──validate_scenario──�
 | | `oss/` | 오픈소스 엔진 어댑터 `hindsight`, `mem0`(이름으로 `make_engine`에 등록). 공통 부분(`http.py` 주소 검사·재시도 HTTP, `models.py` 모델 확인, `text.py` 본문 형식)과 어댑터 두 개(`hindsight.py`, `mem0.py`). 이벤트 id를 출처로 엔진에 맡겼다가 `Result.sources`로 돌려받는다. 테스트는 `tests/oss_fakes.py`의 가짜 서버로 하고 실제 연결 점검만 `HARNESS_LIVE_OSS=1`일 때 돈다 |
 | | `baselines/` | `none`, `all_store`(+`all_store_noacl`), `repeat_n`, `oracle` |
 | | `text.py` | 기준선용 토큰화·Jaccard·BM25(결정적) |
-| | `bench/` | 외부 벤치마크 트랙(`bench` 명령). `dataset.py` 다운로드 캐시와 sha256 확인·`Dataset` 인터페이스, `datasets/longmemeval.py` LongMemEval-S → 시나리오 변환(프로브 세션 id는 이벤트 번호를 이어 가는 중립 값), `check.py` 변환 검사·걸러내기, `convert.py` 시나리오 YAML 쓰기, `run.py` 변환한 문항 재생(`run_bench`), `gold.py` 골드 모드, `timing.py` 호출 시간·엔진이 알린 사용량, `report.py` 자체 리포트, `config.py` 자체 설정. M1·M2 계산은 `metrics.py`를 그대로 쓰고 `harness run` 출력은 바꾸지 않는다 |
-| | `stress/` | 스트레스 세트(`stress` 명령). `groups.py` 손잡이 표와 변형 id·리포트 그룹·정렬(시나리오 모델만 가져오는 말단 모듈이라 `bench`가 이것만 쓴다), `noise.py` 잡음 텍스트와 `NoisePool`(비교용 형태를 한 번만 계산, 원본별 쓸 수 있는 텍스트, 풀 sha256), `variant.py` 라벨이 바뀌지 않는 변형(잡음 양·근거 위치·첫 프로브 전 간격), `build.py` 원본 × 손잡이 단계. 실행과 리포트는 `bench`를 쓰고(표 6·7, 원본 단위 부트스트랩은 `stats.cluster_ci`), `harness run`은 변형을 받지 않는다 |
-| 초안 | `generate/` | 궤적에서 시나리오 초안 만들기(`traces`·`generate` 명령, `gen` 선택 설치 필요). 계열 틀 `families/`가 정답 라벨을 정하고 LLM은 본문만 씀. `checks.py`의 `check_draft`가 저장·승인 전 자동 검증 |
-| | `review.py` | 초안 검토: `list_drafts`, `render_show`(rich), `edit_draft`(정답 지문이 바뀌면 되돌림), `set_status`(승인은 생성 때 적은 정답 지문이 맞고 자동 검증을 통과할 때만, 승인한 내용의 해시를 `review.approved_hash`에 기록). `gen` 없이 동작 |
-| | `scenario/labels.py` | 정답 지문 `label_fingerprint`·`changed_label_fields`(고칠 수 없는 필드의 해시와 차이), 파일 내용 해시 `content_hash`(파싱한 원본, `review`와 해시 필드 제외, `v1:` 접두, 용도 `approval`/`generated`로 분리)와 `approval_state`, 정답 지문 검증 `fingerprint_state`(`l1:` 접두). `scenario/load.py`의 `load_set`이 승인 파일을 검증한다(바뀌면 오류, 새 도구가 만든 파일인데 해시가 없으면 오류, 이전 파일의 해시 없음은 `ScenarioSet.warnings`) |
+| | `bench/` | 외부 벤치마크 트랙(`bench` 명령). `dataset.py` 다운로드 캐시(`$T5_HARNESS_CACHE`, 기본 `~/.cache/t5-harness`)와 sha256 확인·`Dataset` 인터페이스, `datasets/longmemeval.py` LongMemEval-S → 시나리오 변환(프로브 세션 id는 이벤트 번호를 이어 가는 중립 값), `check.py` 변환 검사·걸러내기, `convert.py` 시나리오 YAML 쓰기, `run.py` 변환한 문항 재생(`run_bench`), `gold.py` 골드 모드, `timing.py` 호출 시간·엔진이 알린 사용량, `report.py` 자체 리포트, `config.py` 자체 설정. M1·M2 계산은 `metrics.py`를 그대로 쓰고 `harness run` 출력은 바꾸지 않는다 |
+| | `stress/groups.py` | 스트레스 세트의 이름 규약: 손잡이 표와 변형 id·리포트 그룹·정렬. 시나리오 모델만 가져오는 말단 모듈이라 `bench`가 변형 실행을 묶을 때 이것만 쓴다. 변형은 시나리오 저장소가 만들고 이 모듈의 사본을 검사해 둔다. `harness run`은 변형을 받지 않는다 |
+| | `scenario/labels.py` | 정답 지문 `label_fingerprint`·`changed_label_fields`, 파일 내용 해시 `content_hash`(파싱한 원본, `review`와 해시 필드 제외, `v1:` 접두, 용도 `approval`/`generated`로 분리)와 `approval_state`, 정답 지문 검증 `fingerprint_state`(`l1:` 접두). 시나리오 저장소의 승인 도구가 같은 계산으로 `review.approved_hash`를 적고, `scenario/load.py`의 `load_set`이 승인 파일을 검증한다(바뀌면 오류, 도구가 만든 파일인데 해시가 없으면 오류, 이전 파일의 해시 없음은 `ScenarioSet.warnings`) |
 
 추천 읽기 순서: `contract.py` → `scenario/model.py` → `world.py` → `agent.py` → `scoring.py` → `replay.py` → `metrics.py` → `selection.py` → `selfcheck.py` → `cli.py`. 예시 시나리오(`scenarios/examples/*.yaml`) 하나를 옆에 펴 두고 읽으면 빠릅니다.
 
@@ -133,7 +131,7 @@ scenarios/*.yaml ──load_set──▶ Scenario ──validate_scenario──�
 ## 확장하는 법
 
 - **엔진 추가**: `BaseEngine`을 상속해 `info`, `reset`, `record`, `search`를 구현하고 `--engine package.module:ClassName`으로 넘깁니다(인자 없는 생성자). 정밀 채점을 위해 `Result.sources`에 이벤트 id를 채우고, 묻는 사람이 볼 수 없는 이벤트(`can_see`)는 돌려주지 않아야 합니다. 최소 예시는 `tests/dummy_engine.py`. 백엔드에 닿지 못하거나 재시도할 만한 실패가 계속되면 `EngineUnavailable`을 상속한 예외를 던져 연속 중단 대상으로 만들고, 그 밖의 예외는 그 시나리오만 오류로 끝납니다.
-- **시나리오 추가**: `scenarios/examples/`에서 같은 계열 파일을 복사해 고친 뒤 `uv run harness scenario check <파일>`로 형식과 변별력을 확인합니다. 시각에는 시간대가 필요합니다. 평가에 들어가려면 검토 후 `uv run harness review set <id> approved --reviewer 이름`으로 승인합니다(파일 위치는 `--root`, 기본 `scenarios/dev`. 승인 해시 `review.approved_hash`를 기록). `review.status: approved`를 손으로 쓰면 해시가 없어, 생성 도구가 만든 파일(`generated_hash`나 `label_fingerprint`가 있는 파일)은 오류 `approved_hash_missing`으로 멈추고 그 밖의 파일은 경고 `approval_unverified`가 붙습니다.
+- **시나리오 추가**: `scenarios/examples/`에서 같은 계열 파일을 복사해 고친 뒤 `uv run harness scenario check <파일>`로 형식과 변별력을 확인합니다. 시각에는 시간대가 필요합니다. 평가에 들어가려면 시나리오 저장소에서 검토 후 `scenarios review set <id> approved --reviewer 이름`으로 승인합니다(승인 해시 `review.approved_hash`를 기록). `review.status: approved`를 손으로 쓰면 해시가 없어, 시나리오 도구가 만든 파일(`generated_hash`나 `label_fingerprint`가 있는 파일)은 오류 `approved_hash_missing`으로 멈추고 그 밖의 파일은 경고 `approval_unverified`가 붙습니다.
 - **지표 추가**: `ProbeRecord`(replay)에 문항 단위 값을 남기고 `compute_metrics`에서 집계합니다. 점수에 영향을 주는 새 값은 `EvalConfig`에 넣어 설정 해시에 잡히게 합니다.
 
 ## 지켜야 할 것

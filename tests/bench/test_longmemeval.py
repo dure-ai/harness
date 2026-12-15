@@ -292,11 +292,13 @@ def test_a_dropped_late_turn_does_not_push_the_next_session_past_the_question():
     assert s.events[-1].fact == "f1"
 
 
-def test_converted_files_are_written_like_generated_drafts():
+def test_converted_files_read_back_as_the_same_scenario(tmp_path):
     from harness.bench.convert import scenario_text
-    from harness.generate.pipeline import draft_text
+    from harness.scenario.load import load_scenario
 
     s = convert_question(ku("q1"), {"q1": "new"}).scenario
     assert s is not None
-    assert scenario_text(s) == draft_text(s)
+    path = tmp_path / "q1.yaml"
+    path.write_text(scenario_text(s), encoding="utf-8")
+    assert load_scenario(path) == s
     assert "too_easy_repairs" not in scenario_text(s)  # a default older files do not write

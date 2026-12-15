@@ -18,6 +18,9 @@ APPROVAL_CHANGED = "approved_content_changed"
 APPROVAL_UNVERIFIED = "approval_unverified"
 APPROVAL_MISSING = "approved_hash_missing"
 APPROVAL_LLM_UNHASHED = "llm_approval_unhashed"
+# The scenario repository's approval command, which records `review.approved_hash`.
+REVIEW_COMMAND = "scenarios review set"
+APPROVE_THERE = f"in the scenario repository ({REVIEW_COMMAND})"
 
 
 class ScenarioLoadError(Exception):
@@ -125,25 +128,25 @@ def approval_issue(raw: Mapping[str, Any], s: Scenario) -> Issue | None:
     if state == "changed":
         return Issue.error(
             APPROVAL_CHANGED,
-            "the file was edited after it was approved; review it and approve it again (harness review set)",
+            f"the file was edited after it was approved; review it and approve it again {APPROVE_THERE}",
         )
     if state == "missing":
         return Issue.error(
             APPROVAL_MISSING,
             "marked approved by hand: the file was generated with the review tooling but has no "
-            "valid review.approved_hash; review it and approve it with harness review set",
+            + f"valid review.approved_hash; review it and approve it {APPROVE_THERE}",
         )
     if state == "unverified" and s.provenance.author == "llm":
         return Issue.error(
             APPROVAL_LLM_UNHASHED,
             "approved without a usable content hash; an LLM-authored scenario must be approved "
-            "with harness review set, which records one",
+            + f"{APPROVE_THERE}, which records one",
         )
     if state == "unverified":
         return Issue.warning(
             APPROVAL_UNVERIFIED,
             "approved without a recorded content hash, so later edits cannot be detected; "
-            "approve it again with harness review set to record one",
+            + f"approve it again {APPROVE_THERE} to record one",
         )
     return None
 
