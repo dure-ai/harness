@@ -35,7 +35,7 @@ Labels say what an issue is about. Give an issue every area label it touches. A 
 - `area: replay`: `contract.py`, `replay.py`, `agent.py` and `seeds.py`, the engine contract, the replay of a scenario against an engine, the rule-based agent and the blind seeds.
 - `area: scoring`: `scoring.py`, `metrics.py`, `stats.py`, `selection.py`, `selfcheck.py`, `world.py`, `text.py` and `report.py`, the ground truth, scores, metrics and statistics, the judgment against the baselines, the self-check and the run report.
 - `area: engines`: `core_bridge.py`, `core_embedding.py`, `engines.py`, `src/harness/baselines/`, `src/harness/oss/` and `engines/docker/`, the core bridge, the baselines, the open-source adapters and their containers.
-- `area: benchmarks`: `tools/extbench/`, `extbench_run.py`, `extbench_summary.py`, `src/harness/bench/` and `src/harness/stress/`, the external benchmarks (LoCoMo, LongMemEval) and the stress variants that `harness bench run` groups.
+- `area: benchmarks`: `tools/extbench/`, `extbench_run.py`, `extbench_summary.py`, `src/harness/bench/` and `src/harness/stress/`, the external benchmarks (LoCoMo, LongMemEval), bench runs and stress variants.
 - `area: experiments`: `experiments/`.
 - `area: cli`: `cli.py`, and `config.py` with the settings under `config/`. A change to a value in `config/eval-v0.1.yaml` changes scores, so it also takes `area: scoring`.
 - `area: tests`: test helpers and fixtures. A test that comes with a code change takes that code's area.
@@ -48,8 +48,8 @@ State labels go on top of the areas. `needs decision` marks a Task, Bug or Featu
 
 Priority is how important an issue is: Urgent, High, Medium or Low. It is not about timing: what an issue waits for goes in the issue body.
 
-- **Urgent**: something is wrong now on `main`: CI on `main` is red, there is a security problem (a leaked API key or model credential), or hidden answers or scenario data leak to the engines under test. Drop other work and fix it before the next merge.
-- **High**: a score or report can be wrong or misleading, for example a family can be solved without the signal it claims to test, or hidden facts reach an engine; or the issue blocks the next one on the critical path. Pick it up as soon as what it waits for has landed.
+- **Urgent**: something is wrong now on `main`: CI on `main` is red, there is a security problem (a leaked API key or model credential), or hidden answers or scenario data leak to the engines under test in runs on `main`. Drop other work and fix it before the next merge.
+- **High**: a score or report can be wrong or misleading (for example, a family can be solved without the signal it claims to test, or there is a path by which hidden facts could reach an engine); code is copied between this repository and the scenario repository and must stay in step, such as `src/harness/stress/groups.py` or the scenario model, and a wrong copy would change scores; or the issue blocks the next one on the critical path. Pick it up as soon as what it waits for has landed.
 - **Medium**: no score or report is wrong today, but leaving it costs more later: it is cheapest to do now, copies have already drifted in tests or docs, or someone running the harness can be misled by its output or the docs. Schedule it with related work.
 - **Low**: readability, or duplication with no risk of drift today. Do it when you are already changing that code.
 

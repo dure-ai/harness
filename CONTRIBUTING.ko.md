@@ -35,7 +35,7 @@ English: [CONTRIBUTING.md](CONTRIBUTING.md). 영어 문서가 기준입니다. �
 - `area: replay`: `contract.py`, `replay.py`, `agent.py`, `seeds.py`. 엔진 계약, 엔진에 시나리오를 재생하는 부분, 규칙 기반 에이전트, 블라인드 시드입니다.
 - `area: scoring`: `scoring.py`, `metrics.py`, `stats.py`, `selection.py`, `selfcheck.py`, `world.py`, `text.py`, `report.py`. 정답(ground truth), 점수, 지표, 통계, 기준선 대비 판정, 자가 검증, 실행 리포트입니다.
 - `area: engines`: `core_bridge.py`, `core_embedding.py`, `engines.py`, `src/harness/baselines/`, `src/harness/oss/`, `engines/docker/`. core 브리지, 기준선, 오픈소스 어댑터와 그 컨테이너입니다.
-- `area: benchmarks`: `tools/extbench/`, `extbench_run.py`, `extbench_summary.py`, `src/harness/bench/`, `src/harness/stress/`. 외부 벤치마크(LoCoMo, LongMemEval)와 `harness bench run`이 묶는 스트레스 변형입니다.
+- `area: benchmarks`: `tools/extbench/`, `extbench_run.py`, `extbench_summary.py`, `src/harness/bench/`, `src/harness/stress/`. 외부 벤치마크(LoCoMo, LongMemEval), bench 실행, 스트레스 변형입니다.
 - `area: experiments`: `experiments/`입니다.
 - `area: cli`: `cli.py`, 그리고 `config.py`와 `config/` 아래 설정입니다. `config/eval-v0.1.yaml`의 값을 바꾸면 점수가 바뀌므로 `area: scoring`도 붙입니다.
 - `area: tests`: 테스트 헬퍼와 픽스처입니다. 코드 변경에 딸린 테스트는 그 코드의 영역을 따릅니다.
@@ -48,8 +48,8 @@ English: [CONTRIBUTING.md](CONTRIBUTING.md). 영어 문서가 기준입니다. �
 
 우선순위는 이슈가 얼마나 중요한지를 나타내며 값은 Urgent, High, Medium, Low입니다. 시점과는 상관이 없습니다. 이슈가 무엇을 기다리는지는 이슈 본문에 적습니다.
 
-- **Urgent**: 지금 `main`에 문제가 생긴 상태입니다. `main`의 CI가 실패하거나, 보안 문제(유출된 API 키나 모델 자격 증명)가 있거나, 숨겨진 정답이나 시나리오 데이터가 평가받는 엔진에 새는 경우입니다. 다른 작업을 멈추고 다음 머지 전에 고칩니다.
-- **High**: 점수나 리포트가 틀리거나 오해를 부를 수 있는 경우, 예를 들어 어떤 계열이 시험한다고 내세운 신호 없이도 풀리거나 숨겨진 사실이 엔진에 닿는 경우, 또는 크리티컬 패스의 다음 이슈를 막고 있는 경우입니다. 기다리던 작업이 머지되는 대로 바로 맡습니다.
+- **Urgent**: 지금 `main`에 문제가 생긴 상태입니다. `main`의 CI가 실패하거나, 보안 문제(유출된 API 키나 모델 자격 증명)가 있거나, 숨겨진 정답이나 시나리오 데이터가 `main`의 실행에서 평가받는 엔진에 새는 경우입니다. 다른 작업을 멈추고 다음 머지 전에 고칩니다.
+- **High**: 점수나 리포트가 틀리거나 오해를 부를 수 있는 경우(예를 들어 어떤 계열이 시험한다고 내세운 신호 없이도 풀리거나, 숨겨진 사실이 엔진에 닿을 수 있는 경로가 있는 경우), `src/harness/stress/groups.py`나 시나리오 모델처럼 이 저장소와 시나리오 저장소에 복사되어 서로 어긋나면 안 되는 코드가 있고 잘못된 사본이 점수를 바꾸는 경우, 또는 크리티컬 패스의 다음 이슈를 막고 있는 경우입니다. 기다리던 작업이 머지되는 대로 바로 맡습니다.
 - **Medium**: 지금 틀린 점수나 리포트는 없지만 미룰수록 비용이 커지는 경우입니다. 지금 하는 것이 가장 싸거나, 사본이 이미 테스트나 문서에서 어긋났거나, 하네스를 돌리는 사람이 출력이나 문서 때문에 오해할 수 있는 경우입니다. 관련 작업과 함께 일정을 잡습니다.
 - **Low**: 가독성 문제나, 지금은 어긋날 위험이 없는 중복입니다. 그 코드를 어차피 고칠 때 함께 합니다.
 
