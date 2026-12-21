@@ -2,6 +2,14 @@ name: Bug report
 description: Something in the harness errors out or gives a wrong result
 type: Bug
 body:
+  - type: markdown
+    attributes:
+      value: >-
+        Is it a security problem, such as a leaked API key or a scenario file that makes the harness run code?
+        Do not file it here: report it privately through the
+        [vulnerability report form](https://github.com/dure-ai/harness/security/advisories/new),
+        as [SECURITY.md](https://github.com/dure-ai/harness/blob/main/SECURITY.md) describes.
+
   - type: textarea
     id: summary
     attributes:

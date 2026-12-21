@@ -1,0 +1,6 @@
+# Read by .github/workflows/codeql.yml.
+
+# The tests start local fake engine servers and pass fixed fake keys on purpose, so the Python queries would raise
+# alerts on code that never ships.
+paths-ignore:
+  - tests
